@@ -53,7 +53,7 @@ describe('filterConverters', () => {
     expect(combined.map((t) => t.id)).toEqual(['pdf-to-docs']);
   });
 
-  it('filters mp3 and mp4 converters by category and search query', () => {
+  it('filters mp3, mp4, wav, and xlsx converters by category and search query', () => {
     expect(
       filterConverters(CONVERTERS, { category: 'mp3', query: '' }).map((t) => t.id),
     ).toEqual(['mp3-to-mp4', 'mp3-to-wav']);
@@ -63,10 +63,28 @@ describe('filterConverters', () => {
     ).toEqual(['mp4-to-mp3', 'mp4-to-webp']);
 
     expect(
+      filterConverters(CONVERTERS, { category: 'wav', query: '' }).map((t) => t.id),
+    ).toEqual(['wav-to-mp3']);
+
+    expect(
+      filterConverters(CONVERTERS, { category: 'xlsx', query: '' }).map((t) => t.id),
+    ).toEqual(['xlsx-to-csv', 'xlsx-to-pdf']);
+
+    expect(
+      filterConverters(CONVERTERS, { category: 'pptx', query: '' }).map((t) => t.id),
+    ).toEqual(['pptx-to-pdf', 'pptx-to-jpg', 'pptx-to-png']);
+
+    expect(
+      filterConverters(CONVERTERS, { category: null, query: 'powerpoint' }).map(
+        (t) => t.id,
+      ),
+    ).toEqual(['pptx-to-pdf', 'pptx-to-jpg', 'pptx-to-png']);
+
+    expect(
       filterConverters(CONVERTERS, { category: null, query: 'audio' }).map(
         (t) => t.id,
       ),
-    ).toEqual(['mp3-to-mp4', 'mp3-to-wav', 'mp4-to-mp3']);
+    ).toEqual(['mp3-to-mp4', 'mp3-to-wav', 'mp4-to-mp3', 'wav-to-mp3']);
   });
 
   it('returns empty array when search matches zero converters', () => {

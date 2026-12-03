@@ -3,6 +3,8 @@ export type Locale = 'en' | 'id';
 export type SourceCategory =
   | 'pdf'
   | 'docx'
+  | 'xlsx'
+  | 'pptx'
   | 'jpg'
   | 'png'
   | 'webp'
@@ -12,11 +14,12 @@ export type SourceCategory =
   | 'svg'
   | 'mp3'
   | 'mp4'
+  | 'wav'
   | 'zip'
   | 'rar'
   | 'tar';
 
-export type FileFormat = SourceCategory | 'wav';
+export type FileFormat = SourceCategory;
 
 export type ConverterToolId =
   | 'pdf-to-jpg'
@@ -25,6 +28,11 @@ export type ConverterToolId =
   | 'pdf-to-md'
   | 'docx-to-pdf'
   | 'docx-to-md'
+  | 'xlsx-to-csv'
+  | 'xlsx-to-pdf'
+  | 'pptx-to-pdf'
+  | 'pptx-to-jpg'
+  | 'pptx-to-png'
   | 'jpg-to-png'
   | 'jpg-to-webp'
   | 'png-to-jpg'
@@ -36,6 +44,7 @@ export type ConverterToolId =
   | 'txt-to-pdf'
   | 'txt-to-docx'
   | 'csv-to-pdf'
+  | 'csv-to-xlsx'
   | 'svg-to-png'
   | 'svg-to-jpg'
   | 'svg-to-webp'
@@ -43,6 +52,7 @@ export type ConverterToolId =
   | 'mp3-to-wav'
   | 'mp4-to-mp3'
   | 'mp4-to-webp'
+  | 'wav-to-mp3'
   | 'zip-to-rar'
   | 'zip-to-tar'
   | 'rar-to-zip'
@@ -130,6 +140,7 @@ export interface TranslationDictionary {
     pageDividersLabel: string;
     pageSizeLabel: string;
     pageSizeAuto: string;
+    pageSizeMatchSlide: string;
     renderQualityLabel: string;
     qualityStandard: string;
     qualityHigh: string;
@@ -140,6 +151,40 @@ export interface TranslationDictionary {
     detectHeadingsLabel: string;
     detectListsLabel: string;
     autoLinkUrlsLabel: string;
+    delimiterLabel: string;
+    delimiterAuto: string;
+    delimiterComma: string;
+    delimiterSemicolon: string;
+    delimiterTab: string;
+    sheetExportLabel: string;
+    sheetFirstOnly: string;
+    sheetAllZip: string;
+    boldHeaderLabel: string;
+    autoDetectTypesLabel: string;
+    orientationLabel: string;
+    orientationAuto: string;
+    orientationPortrait: string;
+    orientationLandscape: string;
+    gridlinesLabel: string;
+    sheetTitlesLabel: string;
+    fontSizeLabel: string;
+    fontFamilyLabel: string;
+    fontSans: string;
+    fontMono: string;
+    preserveLineBreaksLabel: string;
+    fpsLabel: string;
+    maxWidthLabel: string;
+    webpModeLabel: string;
+    webpModeAnimated: string;
+    webpModePoster: string;
+    channelsLabel: string;
+    channelsOriginal: string;
+    channelsMono: string;
+    sampleFormatLabel: string;
+    sample16Bit: string;
+    sample32Float: string;
+    passwordOptionalLabel: string;
+    passwordPlaceholder: string;
     noTextWarning: string;
     cancelButton: string;
     cancelConfirmTitle: string;

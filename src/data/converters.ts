@@ -14,6 +14,8 @@ import pdfLogoAvif from '../img/optimized/logo_ext/pdf-Clay.avif';
 import pdfLogo from '../img/optimized/logo_ext/pdf-Clay.webp';
 import pngLogoAvif from '../img/optimized/logo_ext/png-Clay.avif';
 import pngLogo from '../img/optimized/logo_ext/png-Clay.webp';
+import pptxLogoAvif from '../img/optimized/logo_ext/pptx-Clay.avif';
+import pptxLogo from '../img/optimized/logo_ext/pptx-Clay.webp';
 import rarLogoAvif from '../img/optimized/logo_ext/rar-Clay.avif';
 import rarLogo from '../img/optimized/logo_ext/rar-Clay.webp';
 import svgLogoAvif from '../img/optimized/logo_ext/svg-Clay.avif';
@@ -26,6 +28,8 @@ import wavLogoAvif from '../img/optimized/logo_ext/wav-Clay.avif';
 import wavLogo from '../img/optimized/logo_ext/wav-Clay.webp';
 import webpLogoAvif from '../img/optimized/logo_ext/webp-clay.avif';
 import webpLogo from '../img/optimized/logo_ext/webp-clay.webp';
+import xlsxLogoAvif from '../img/optimized/logo_ext/xlsx-Clay.avif';
+import xlsxLogo from '../img/optimized/logo_ext/xlsx-Clay.webp';
 import zipLogoAvif from '../img/optimized/logo_ext/zip-Clay.avif';
 import zipLogo from '../img/optimized/logo_ext/zip-Clay.webp';
 import type {
@@ -62,6 +66,22 @@ export const EXTENSION_ASSETS: Record<FileFormat, ExtensionAsset> = {
     fg: 'var(--ext-docx-fg)',
     bg: 'var(--ext-docx-bg)',
     border: 'var(--ext-docx-border)',
+  },
+  xlsx: {
+    src: xlsxLogo,
+    avifSrc: xlsxLogoAvif,
+    label: 'XLSX',
+    fg: 'var(--ext-xlsx-fg)',
+    bg: 'var(--ext-xlsx-bg)',
+    border: 'var(--ext-xlsx-border)',
+  },
+  pptx: {
+    src: pptxLogo,
+    avifSrc: pptxLogoAvif,
+    label: 'PPTX',
+    fg: 'var(--ext-pptx-fg)',
+    bg: 'var(--ext-pptx-bg)',
+    border: 'var(--ext-pptx-border)',
   },
   jpg: {
     src: jpgLogo,
@@ -185,6 +205,8 @@ export const MAX_VISIBLE_FILE_TYPES = 4;
 export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
   'pdf',
   'docx',
+  'xlsx',
+  'pptx',
   'jpg',
   'png',
   'webp',
@@ -194,6 +216,7 @@ export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
   'svg',
   'mp3',
   'mp4',
+  'wav',
   'zip',
   'rar',
   'tar',
@@ -292,6 +315,56 @@ export const CONVERTERS: readonly ConverterItem[] = [
     engineModule: 'module/docx/to_md',
   },
   {
+    id: 'xlsx-to-csv',
+    category: 'xlsx',
+    sourceFormat: 'xlsx',
+    targetFormat: 'csv',
+    label: 'XLSX to CSV',
+    status: 'available',
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'data'],
+    engineModule: 'module/xlsx/to_csv',
+  },
+  {
+    id: 'xlsx-to-pdf',
+    category: 'xlsx',
+    sourceFormat: 'xlsx',
+    targetFormat: 'pdf',
+    label: 'XLSX to PDF',
+    status: 'available',
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'document'],
+    engineModule: 'module/xlsx/to_pdf',
+  },
+  {
+    id: 'pptx-to-pdf',
+    category: 'pptx',
+    sourceFormat: 'pptx',
+    targetFormat: 'pdf',
+    label: 'PPTX to PDF',
+    status: 'available',
+    searchKeywords: ['powerpoint', 'presentation', 'slides', 'ppt', 'document'],
+    engineModule: 'module/pptx/to_pdf',
+  },
+  {
+    id: 'pptx-to-jpg',
+    category: 'pptx',
+    sourceFormat: 'pptx',
+    targetFormat: 'jpg',
+    label: 'PPTX to JPG',
+    status: 'available',
+    searchKeywords: ['powerpoint', 'presentation', 'slides', 'ppt', 'jpeg', 'image'],
+    engineModule: 'module/pptx/to_jpg',
+  },
+  {
+    id: 'pptx-to-png',
+    category: 'pptx',
+    sourceFormat: 'pptx',
+    targetFormat: 'png',
+    label: 'PPTX to PNG',
+    status: 'available',
+    searchKeywords: ['powerpoint', 'presentation', 'slides', 'ppt', 'image'],
+    engineModule: 'module/pptx/to_png',
+  },
+  {
     id: 'jpg-to-png',
     category: 'jpg',
     sourceFormat: 'jpg',
@@ -377,8 +450,9 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'txt',
     targetFormat: 'pdf',
     label: 'TXT to PDF',
-    status: 'coming-soon',
-    searchKeywords: ['text'],
+    status: 'available',
+    searchKeywords: ['text', 'document'],
+    engineModule: 'module/txt/to_pdf',
   },
   {
     id: 'txt-to-docx',
@@ -386,8 +460,19 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'txt',
     targetFormat: 'docx',
     label: 'TXT to DOCS',
-    status: 'coming-soon',
-    searchKeywords: ['text', 'word'],
+    status: 'available',
+    searchKeywords: ['text', 'word', 'docx'],
+    engineModule: 'module/txt/to_docx',
+  },
+  {
+    id: 'csv-to-xlsx',
+    category: 'csv',
+    sourceFormat: 'csv',
+    targetFormat: 'xlsx',
+    label: 'CSV to XLSX',
+    status: 'available',
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'data'],
+    engineModule: 'module/csv/to_xlsx',
   },
   {
     id: 'csv-to-pdf',
@@ -395,8 +480,9 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'csv',
     targetFormat: 'pdf',
     label: 'CSV to PDF',
-    status: 'coming-soon',
-    searchKeywords: ['table', 'data'],
+    status: 'available',
+    searchKeywords: ['table', 'data', 'spreadsheet'],
+    engineModule: 'module/csv/to_pdf',
   },
   {
     id: 'svg-to-png',
@@ -444,8 +530,9 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'mp3',
     targetFormat: 'wav',
     label: 'MP3 to WAV',
-    status: 'coming-soon',
-    searchKeywords: ['audio', 'sound'],
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'pcm'],
+    engineModule: 'module/mp3/to_wav',
   },
   {
     id: 'mp4-to-mp3',
@@ -463,8 +550,19 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'mp4',
     targetFormat: 'webp',
     label: 'MP4 to WEBP',
-    status: 'coming-soon',
+    status: 'available',
     searchKeywords: ['video', 'animated', 'image'],
+    engineModule: 'module/mp4/to_webp',
+  },
+  {
+    id: 'wav-to-mp3',
+    category: 'wav',
+    sourceFormat: 'wav',
+    targetFormat: 'mp3',
+    label: 'WAV to MP3',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'compress'],
+    engineModule: 'module/wav/to_mp3',
   },
   {
     id: 'zip-to-tar',
@@ -491,8 +589,9 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'rar',
     targetFormat: 'zip',
     label: 'RAR to ZIP',
-    status: 'coming-soon',
+    status: 'available',
     searchKeywords: ['archive', 'compress', 'extract'],
+    engineModule: 'module/archive/rar_to_zip',
   },
   {
     id: 'rar-to-tar',
@@ -500,8 +599,9 @@ export const CONVERTERS: readonly ConverterItem[] = [
     sourceFormat: 'rar',
     targetFormat: 'tar',
     label: 'RAR to TAR',
-    status: 'coming-soon',
+    status: 'available',
     searchKeywords: ['archive', 'compress', 'tarball'],
+    engineModule: 'module/archive/rar_to_tar',
   },
   {
     id: 'tar-to-zip',

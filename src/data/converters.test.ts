@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { getConverterModule } from '../module/registry';
 import {
   ALL_SOURCE_FILE_TYPES,
   CONVERTERS,
@@ -9,11 +10,13 @@ import {
 } from './converters';
 
 describe('converters registry & Look More category checklist logic', () => {
-  it('defines 4 default displayed file types and 14 total source extensions with optimized logo assets', () => {
+  it('defines 4 default displayed file types and 17 total source extensions with optimized logo assets', () => {
     expect(SOURCE_FILE_TYPES).toEqual(['pdf', 'docx', 'jpg', 'png']);
     expect(ALL_SOURCE_FILE_TYPES).toEqual([
       'pdf',
       'docx',
+      'xlsx',
+      'pptx',
       'jpg',
       'png',
       'webp',
@@ -23,6 +26,7 @@ describe('converters registry & Look More category checklist logic', () => {
       'svg',
       'mp3',
       'mp4',
+      'wav',
       'zip',
       'rar',
       'tar',
@@ -36,9 +40,11 @@ describe('converters registry & Look More category checklist logic', () => {
       expect(CONVERTERS.some((c) => c.category === fmt)).toBe(true);
     }
 
-    expect(EXTENSION_ASSETS.wav.imageComingSoon).toBeUndefined();
-    expect(EXTENSION_ASSETS.wav.src).toMatch(/\.webp$/);
-    expect(EXTENSION_ASSETS.wav.avifSrc).toMatch(/\.avif$/);
+    for (const converter of CONVERTERS) {
+      if (converter.status === 'available') {
+        expect(getConverterModule(converter.id)).not.toBeNull();
+      }
+    }
   });
 
   it('replaces the oldest extension (FIFO) when checking a new extension at max capacity', () => {

@@ -603,6 +603,28 @@ export function ConverterShell({
             </>
           ) : (
             <div className="space-y-3">
+              {result.artifacts.length > 1 ? (
+                <button
+                  type="button"
+                  disabled={isZipping}
+                  onClick={handleDownloadAllZip}
+                  data-testid="download-all-zip-button"
+                  className="clay-pill clay-pill-active clay-focus flex w-full cursor-pointer items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold disabled:opacity-60"
+                >
+                  {isZipping ? (
+                    <Loader2
+                      className="h-4 w-4 animate-spin motion-reduce:animate-none"
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <FileArchive className="h-4 w-4" aria-hidden="true" />
+                  )}
+                  <span>
+                    {t.converter.downloadAllZip} ({result.artifacts.length})
+                  </span>
+                </button>
+              ) : null}
+
               {typeof result.previewText === 'string' ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">

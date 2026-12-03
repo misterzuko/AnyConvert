@@ -10,7 +10,9 @@ import { Navbar } from './components/Navbar';
 import { SearchBar } from './components/SearchBar';
 import { ToolPreviewModal } from './components/ToolPreviewModal';
 import {
+  ALL_SOURCE_FILE_TYPES,
   CONVERTERS,
+  MAX_VISIBLE_FILE_TYPES,
   SOURCE_FILE_TYPES,
   type ConverterItem,
 } from './data/converters';
@@ -19,10 +21,49 @@ import type { SourceCategory } from './i18n/types';
 import { I18nProvider, useI18n } from './i18n/useI18n';
 import { getConverterModule } from './module/registry';
 
+export const VISIBLE_CATEGORIES_STORAGE_KEY = 'anyconvert.visibleCategories';
+
+function isSupportedCategory(value: unknown): value is SourceCategory {
+  return (
+    typeof value === 'string' &&
+    (ALL_SOURCE_FILE_TYPES as readonly string[]).includes(value)
+  );
+}
+
+export function readStoredVisibleCategories(): SourceCategory[] {
+  try {
+    const raw = window.localStorage.getItem(VISIBLE_CATEGORIES_STORAGE_KEY);
+    if (!raw) return [...SOURCE_FILE_TYPES];
+    const parsed: unknown = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [...SOURCE_FILE_TYPES];
+    const valid: SourceCategory[] = [];
+    for (const item of parsed) {
+      if (isSupportedCategory(item) && !valid.includes(item)) {
+        valid.push(item);
+        if (valid.length >= MAX_VISIBLE_FILE_TYPES) break;
+      }
+    }
+    return valid.length > 0 ? valid : [...SOURCE_FILE_TYPES];
+  } catch {
+    return [...SOURCE_FILE_TYPES];
+  }
+}
+
+function writeStoredVisibleCategories(categories: readonly SourceCategory[]): void {
+  try {
+    window.localStorage.setItem(
+      VISIBLE_CATEGORIES_STORAGE_KEY,
+      JSON.stringify(categories),
+    );
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+}
+
 function LandingWorkspace() {
   const { t } = useI18n();
   const [visibleCategories, setVisibleCategories] = useState<SourceCategory[]>(
-    () => [...SOURCE_FILE_TYPES],
+    readStoredVisibleCategories,
   );
   const [selectedCategory, setSelectedCategory] = useState<SourceCategory | null>(
     null,
@@ -75,6 +116,7 @@ function LandingWorkspace() {
 
   const handleApplyCategories = (nextCategories: SourceCategory[]) => {
     setVisibleCategories(nextCategories);
+    writeStoredVisibleCategories(nextCategories);
     if (selectedCategory && !nextCategories.includes(selectedCategory)) {
       setSelectedCategory(null);
     }

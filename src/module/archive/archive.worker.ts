@@ -6,10 +6,21 @@ import {
   tarBufferToZipBuffer,
   zipBufferToTarBuffer,
 } from './shared/archiveCore';
+import {
+  rarBufferToTarBuffer,
+  rarBufferToZipBuffer,
+} from './shared/rarExtractor';
 
 export type ArchiveWorkerRequest =
   | { kind: 'zip-to-tar'; buffer: ArrayBuffer }
   | { kind: 'tar-to-zip'; buffer: ArrayBuffer; compressionLevel: number }
+  | {
+      kind: 'rar-to-zip';
+      buffer: ArrayBuffer;
+      compressionLevel: number;
+      password?: string;
+    }
+  | { kind: 'rar-to-tar'; buffer: ArrayBuffer; password?: string }
   | {
       kind: 'bundle-zip';
       items: { fileName: string; buffer: ArrayBuffer }[];
@@ -43,6 +54,27 @@ self.onmessage = async (event: MessageEvent<ArchiveWorkerRequest>) => {
       const res = await tarBufferToZipBuffer(
         req.buffer,
         req.compressionLevel,
+        onProgress,
+      );
+      post({ type: 'result', payload: res }, [res.buffer]);
+      return;
+    }
+
+    if (req.kind === 'rar-to-zip') {
+      const res = await rarBufferToZipBuffer(
+        req.buffer,
+        req.compressionLevel,
+        req.password,
+        onProgress,
+      );
+      post({ type: 'result', payload: res }, [res.buffer]);
+      return;
+    }
+
+    if (req.kind === 'rar-to-tar') {
+      const res = await rarBufferToTarBuffer(
+        req.buffer,
+        req.password,
         onProgress,
       );
       post({ type: 'result', payload: res }, [res.buffer]);

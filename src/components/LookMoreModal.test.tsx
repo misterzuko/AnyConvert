@@ -8,7 +8,7 @@ describe('Look More extension checklist & replacement', () => {
     document.documentElement.lang = '';
   });
 
-  it('opens the Look More modal showing all 14 extensions with 4 checked and linked logo images', () => {
+  it('opens the Look More modal showing all 17 extensions with 4 checked and linked logo images', () => {
     render(<App />);
 
     const lookMoreBtn = screen.getByTestId('look-more-button');
@@ -23,14 +23,16 @@ describe('Look More extension checklist & replacement', () => {
     );
 
     const checkboxes = within(dialog).getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(14);
+    expect(checkboxes).toHaveLength(17);
 
-    // Initial 4 checked, remaining 10 unchecked
+    // Initial 4 checked, remaining 13 unchecked
     for (const fmt of ['pdf', 'docx', 'jpg', 'png']) {
       const opt = dialog.querySelector(`[data-extension-option="${fmt}"]`);
       expect(opt?.getAttribute('aria-checked')).toBe('true');
     }
     for (const fmt of [
+      'xlsx',
+      'pptx',
       'webp',
       'md',
       'txt',
@@ -38,6 +40,7 @@ describe('Look More extension checklist & replacement', () => {
       'svg',
       'mp3',
       'mp4',
+      'wav',
       'zip',
       'rar',
       'tar',

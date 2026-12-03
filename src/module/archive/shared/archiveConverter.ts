@@ -13,12 +13,18 @@ import {
   tarBufferToZipBuffer,
   zipBufferToTarBuffer,
 } from './archiveCore';
+import {
+  rarBufferToTarBuffer,
+  rarBufferToZipBuffer,
+} from './rarExtractor';
 
-export type ArchiveFormat = 'zip' | 'tar';
+export type ArchiveFormat = 'zip' | 'tar' | 'rar';
 
 export interface ArchiveConversionOptions {
   /** Compression level for ZIP outputs (1–9, default 6). */
   compressionLevel?: number;
+  /** Optional archive password for encrypted RAR files. */
+  password?: string;
 }
 
 const ARCHIVE_META: Record<
@@ -36,6 +42,12 @@ const ARCHIVE_META: Record<
     ext: 'tar',
     accept: '.tar,.tgz,.tar.gz,application/x-tar,application/gzip',
     extensionsHint: '.tar, .tar.gz, .tgz',
+  },
+  rar: {
+    mime: 'application/vnd.rar',
+    ext: 'rar',
+    accept: '.rar,application/vnd.rar,application/x-rar-compressed',
+    extensionsHint: '.rar',
   },
 };
 
@@ -62,6 +74,17 @@ export function isLikelyTarFile(file: File): boolean {
     lower.endsWith('.tgz') ||
     mime === 'application/x-tar' ||
     mime === 'application/tar'
+  );
+}
+
+export function isLikelyRarFile(file: File): boolean {
+  const lower = file.name.toLowerCase();
+  const mime = file.type.toLowerCase();
+  return (
+    lower.endsWith('.rar') ||
+    mime === 'application/vnd.rar' ||
+    mime === 'application/x-rar-compressed' ||
+    mime === 'application/x-rar'
   );
 }
 
@@ -191,6 +214,140 @@ export async function convertTarToZip(
       {
         fileName,
         mimeType: ARCHIVE_META.zip.mime,
+        blob,
+      },
+    ],
+    pageCount: entryCount,
+  };
+}
+
+export async function convertRarToZip(
+  file: File,
+  options: ArchiveConversionOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelyRarFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
+  }
+  assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  const compressionLevel = Math.min(
+    9,
+    Math.max(1, options.compressionLevel ?? 6),
+  );
+  const password = options.password?.trim() || undefined;
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+  const buffer = await readBlobAsArrayBuffer(file);
+  throwIfAborted(signal);
+
+  const workerInputBuffer = buffer.slice(0);
+  const { buffer: zipBuffer, entryCount } = await runWorkerTask<
+    {
+      kind: 'rar-to-zip';
+      buffer: ArrayBuffer;
+      compressionLevel: number;
+      password?: string;
+    },
+    ArchiveProgressResult
+  >({
+    createWorker: createArchiveWorker,
+    payload: {
+      kind: 'rar-to-zip',
+      buffer: workerInputBuffer,
+      compressionLevel,
+      password,
+    },
+    transfer: [workerInputBuffer],
+    onProgress,
+    signal,
+    fallback: (sig) =>
+      rarBufferToZipBuffer(buffer, compressionLevel, password, onProgress, sig),
+  });
+
+  throwIfAborted(signal);
+  const blob = new Blob([zipBuffer], { type: ARCHIVE_META.zip.mime });
+  const fileName = `${getArchiveBaseName(file.name)}.zip`;
+
+  onProgress?.({
+    phase: 'finalizing',
+    current: entryCount,
+    total: entryCount,
+    percent: 100,
+  });
+
+  return {
+    artifacts: [
+      {
+        fileName,
+        mimeType: ARCHIVE_META.zip.mime,
+        blob,
+      },
+    ],
+    pageCount: entryCount,
+  };
+}
+
+export async function convertRarToTar(
+  file: File,
+  options: ArchiveConversionOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelyRarFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
+  }
+  assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  const password = options.password?.trim() || undefined;
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+  const buffer = await readBlobAsArrayBuffer(file);
+  throwIfAborted(signal);
+
+  const workerInputBuffer = buffer.slice(0);
+  const { buffer: tarBuffer, entryCount } = await runWorkerTask<
+    { kind: 'rar-to-tar'; buffer: ArrayBuffer; password?: string },
+    ArchiveProgressResult
+  >({
+    createWorker: createArchiveWorker,
+    payload: {
+      kind: 'rar-to-tar',
+      buffer: workerInputBuffer,
+      password,
+    },
+    transfer: [workerInputBuffer],
+    onProgress,
+    signal,
+    fallback: (sig) =>
+      rarBufferToTarBuffer(buffer, password, onProgress, sig),
+  });
+
+  throwIfAborted(signal);
+  const blob = new Blob([tarBuffer], { type: ARCHIVE_META.tar.mime });
+  const fileName = `${getArchiveBaseName(file.name)}.tar`;
+
+  onProgress?.({
+    phase: 'finalizing',
+    current: entryCount,
+    total: entryCount,
+    percent: 100,
+  });
+
+  return {
+    artifacts: [
+      {
+        fileName,
+        mimeType: ARCHIVE_META.tar.mime,
         blob,
       },
     ],

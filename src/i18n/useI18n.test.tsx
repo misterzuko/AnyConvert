@@ -34,7 +34,7 @@ describe('useI18n', () => {
 
     expect(screen.getByTestId('locale').textContent).toBe('en');
     expect(screen.getByTestId('tagline').textContent).toBe(
-      'This App is Yours, Nothing Is Shared...',
+      'This App is Yours, A Personal Converter',
     );
     expect(document.documentElement.lang).toBe('en');
   });
@@ -50,7 +50,7 @@ describe('useI18n', () => {
 
     expect(screen.getByTestId('locale').textContent).toBe('id');
     expect(screen.getByTestId('tagline').textContent).toBe(
-      'Aplikasi Ini Milik Anda, Tidak Ada yang Dibagikan...',
+      'Aplikasi Ini Milik Anda, Konverter Pribadimu',
     );
     expect(document.documentElement.lang).toBe('id');
   });

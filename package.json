@@ -19,15 +19,20 @@
     "jszip": "^3.10.2",
     "lucide-preact": "^1.86.0",
     "mp4-muxer": "^5.2.2",
+    "node-unrar-js": "^2.0.2",
+    "papaparse": "^5.7.1",
     "pdf-lib": "^1.17.1",
     "pdfjs-dist": "^6.5.438",
-    "preact": "^10.27.2"
+    "preact": "^10.27.2",
+    "read-excel-file": "^9.3.20",
+    "write-excel-file": "^4.1.1"
   },
   "devDependencies": {
     "@preact/preset-vite": "^2.10.6",
     "@tailwindcss/vite": "^4.3.5",
     "@testing-library/preact": "^3.2.6",
     "@types/node": "^20.19.0",
+    "@types/papaparse": "^5.5.2",
     "jsdom": "^26.1.0",
     "sharp": "^0.35.6",
     "tailwindcss": "^4.3.5",

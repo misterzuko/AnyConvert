@@ -13,7 +13,7 @@ describe('Landing page progressive converter disclosure', () => {
 
     expect(screen.getByAltText('AnyConvert')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-      'This App is Yours, Nothing Is Shared...',
+      'This App is Yours, A Personal Converter',
     );
     expect(screen.getByRole('search')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
@@ -68,6 +68,11 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.queryByText('JPG to PNG')).toBeNull();
 
     fireEvent.input(input, { target: { value: 'xlsx' } });
+    expect(screen.getByText('XLSX to CSV')).toBeTruthy();
+    expect(screen.getByText('XLSX to PDF')).toBeTruthy();
+    expect(screen.getByText('CSV to XLSX')).toBeTruthy();
+
+    fireEvent.input(input, { target: { value: 'mkv' } });
     expect(screen.getByText('No matching converters')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
