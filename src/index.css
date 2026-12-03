@@ -1,0 +1,9 @@
+@import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme {
+  --color-clay-canvas: #ebf1f8;
+  --color-clay-surface: #f8fbff;
+  --color-clay-hover: #ffffff;
+  --color-clay-accent: #2563eb;
+}

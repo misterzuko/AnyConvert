@@ -1,0 +1,525 @@
+import csvLogoAvif from '../img/optimized/logo_ext/csv-Clay.avif';
+import csvLogo from '../img/optimized/logo_ext/csv-Clay.webp';
+import docxLogoAvif from '../img/optimized/logo_ext/docx-Clay.avif';
+import docxLogo from '../img/optimized/logo_ext/docx-Clay.webp';
+import jpgLogoAvif from '../img/optimized/logo_ext/jpg-Clay.avif';
+import jpgLogo from '../img/optimized/logo_ext/jpg-Clay.webp';
+import mdLogoAvif from '../img/optimized/logo_ext/md-Clay.avif';
+import mdLogo from '../img/optimized/logo_ext/md-Clay.webp';
+import mp3LogoAvif from '../img/optimized/logo_ext/mp3-clay.avif';
+import mp3Logo from '../img/optimized/logo_ext/mp3-clay.webp';
+import mp4LogoAvif from '../img/optimized/logo_ext/mp4-clay.avif';
+import mp4Logo from '../img/optimized/logo_ext/mp4-clay.webp';
+import pdfLogoAvif from '../img/optimized/logo_ext/pdf-Clay.avif';
+import pdfLogo from '../img/optimized/logo_ext/pdf-Clay.webp';
+import pngLogoAvif from '../img/optimized/logo_ext/png-Clay.avif';
+import pngLogo from '../img/optimized/logo_ext/png-Clay.webp';
+import rarLogoAvif from '../img/optimized/logo_ext/rar-Clay.avif';
+import rarLogo from '../img/optimized/logo_ext/rar-Clay.webp';
+import svgLogoAvif from '../img/optimized/logo_ext/svg-Clay.avif';
+import svgLogo from '../img/optimized/logo_ext/svg-Clay.webp';
+import tarLogoAvif from '../img/optimized/logo_ext/tar-CLay.avif';
+import tarLogo from '../img/optimized/logo_ext/tar-CLay.webp';
+import txtLogoAvif from '../img/optimized/logo_ext/txt-Clay.avif';
+import txtLogo from '../img/optimized/logo_ext/txt-Clay.webp';
+import wavLogoAvif from '../img/optimized/logo_ext/wav-Clay.avif';
+import wavLogo from '../img/optimized/logo_ext/wav-Clay.webp';
+import webpLogoAvif from '../img/optimized/logo_ext/webp-clay.avif';
+import webpLogo from '../img/optimized/logo_ext/webp-clay.webp';
+import zipLogoAvif from '../img/optimized/logo_ext/zip-Clay.avif';
+import zipLogo from '../img/optimized/logo_ext/zip-Clay.webp';
+import type {
+  ConverterToolId,
+  FileFormat,
+  SourceCategory,
+} from '../i18n/types';
+
+export type ConverterStatus = 'available' | 'coming-soon';
+
+export interface ExtensionAsset {
+  src?: string;
+  avifSrc?: string;
+  label: string;
+  fg: string;
+  bg: string;
+  border: string;
+  imageComingSoon?: boolean;
+}
+
+export const EXTENSION_ASSETS: Record<FileFormat, ExtensionAsset> = {
+  pdf: {
+    src: pdfLogo,
+    avifSrc: pdfLogoAvif,
+    label: 'PDF',
+    fg: 'var(--ext-pdf-fg)',
+    bg: 'var(--ext-pdf-bg)',
+    border: 'var(--ext-pdf-border)',
+  },
+  docx: {
+    src: docxLogo,
+    avifSrc: docxLogoAvif,
+    label: 'DOCX',
+    fg: 'var(--ext-docx-fg)',
+    bg: 'var(--ext-docx-bg)',
+    border: 'var(--ext-docx-border)',
+  },
+  jpg: {
+    src: jpgLogo,
+    avifSrc: jpgLogoAvif,
+    label: 'JPG',
+    fg: 'var(--ext-jpg-fg)',
+    bg: 'var(--ext-jpg-bg)',
+    border: 'var(--ext-jpg-border)',
+  },
+  png: {
+    src: pngLogo,
+    avifSrc: pngLogoAvif,
+    label: 'PNG',
+    fg: 'var(--ext-png-fg)',
+    bg: 'var(--ext-png-bg)',
+    border: 'var(--ext-png-border)',
+  },
+  md: {
+    src: mdLogo,
+    avifSrc: mdLogoAvif,
+    label: 'MD',
+    fg: 'var(--ext-md-fg)',
+    bg: 'var(--ext-md-bg)',
+    border: 'var(--ext-md-border)',
+  },
+  webp: {
+    src: webpLogo,
+    avifSrc: webpLogoAvif,
+    label: 'WEBP',
+    fg: 'var(--ext-webp-fg)',
+    bg: 'var(--ext-webp-bg)',
+    border: 'var(--ext-webp-border)',
+  },
+  txt: {
+    src: txtLogo,
+    avifSrc: txtLogoAvif,
+    label: 'TXT',
+    fg: 'var(--ext-txt-fg)',
+    bg: 'var(--ext-txt-bg)',
+    border: 'var(--ext-txt-border)',
+  },
+  csv: {
+    src: csvLogo,
+    avifSrc: csvLogoAvif,
+    label: 'CSV',
+    fg: 'var(--ext-csv-fg)',
+    bg: 'var(--ext-csv-bg)',
+    border: 'var(--ext-csv-border)',
+  },
+  svg: {
+    src: svgLogo,
+    avifSrc: svgLogoAvif,
+    label: 'SVG',
+    fg: 'var(--ext-svg-fg)',
+    bg: 'var(--ext-svg-bg)',
+    border: 'var(--ext-svg-border)',
+  },
+  mp3: {
+    src: mp3Logo,
+    avifSrc: mp3LogoAvif,
+    label: 'MP3',
+    fg: 'var(--ext-mp3-fg)',
+    bg: 'var(--ext-mp3-bg)',
+    border: 'var(--ext-mp3-border)',
+  },
+  mp4: {
+    src: mp4Logo,
+    avifSrc: mp4LogoAvif,
+    label: 'MP4',
+    fg: 'var(--ext-mp4-fg)',
+    bg: 'var(--ext-mp4-bg)',
+    border: 'var(--ext-mp4-border)',
+  },
+  wav: {
+    src: wavLogo,
+    avifSrc: wavLogoAvif,
+    label: 'WAV',
+    fg: 'var(--ext-wav-fg)',
+    bg: 'var(--ext-wav-bg)',
+    border: 'var(--ext-wav-border)',
+  },
+  zip: {
+    src: zipLogo,
+    avifSrc: zipLogoAvif,
+    label: 'ZIP',
+    fg: 'var(--ext-zip-fg)',
+    bg: 'var(--ext-zip-bg)',
+    border: 'var(--ext-zip-border)',
+  },
+  rar: {
+    src: rarLogo,
+    avifSrc: rarLogoAvif,
+    label: 'RAR',
+    fg: 'var(--ext-rar-fg)',
+    bg: 'var(--ext-rar-bg)',
+    border: 'var(--ext-rar-border)',
+  },
+  tar: {
+    src: tarLogo,
+    avifSrc: tarLogoAvif,
+    label: 'TAR',
+    fg: 'var(--ext-tar-fg)',
+    bg: 'var(--ext-tar-bg)',
+    border: 'var(--ext-tar-border)',
+  },
+};
+
+export interface ConverterItem {
+  id: ConverterToolId;
+  category: SourceCategory;
+  sourceFormat: FileFormat;
+  targetFormat: FileFormat;
+  label: string;
+  status: ConverterStatus;
+  searchKeywords?: readonly string[];
+  engineModule?: string;
+}
+
+export const MAX_VISIBLE_FILE_TYPES = 4;
+
+export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
+  'pdf',
+  'docx',
+  'jpg',
+  'png',
+  'webp',
+  'md',
+  'txt',
+  'csv',
+  'svg',
+  'mp3',
+  'mp4',
+  'zip',
+  'rar',
+  'tar',
+];
+
+export const SOURCE_FILE_TYPES: readonly SourceCategory[] = [
+  'pdf',
+  'docx',
+  'jpg',
+  'png',
+];
+
+/**
+ * Toggles an extension inside the checklist while enforcing at most `maxCount`
+ * displayed extensions. Checking a new extension when already at capacity
+ * replaces the oldest selected one (FIFO).
+ */
+export function toggleVisibleCategory(
+  current: readonly SourceCategory[],
+  target: SourceCategory,
+  maxCount = MAX_VISIBLE_FILE_TYPES,
+): SourceCategory[] {
+  if (current.includes(target)) {
+    if (current.length <= 1) {
+      return [...current];
+    }
+    return current.filter((item) => item !== target);
+  }
+
+  if (current.length < maxCount) {
+    return [...current, target];
+  }
+
+  return [...current.slice(current.length - maxCount + 1), target];
+}
+
+export const CONVERTERS: readonly ConverterItem[] = [
+  {
+    id: 'pdf-to-jpg',
+    category: 'pdf',
+    sourceFormat: 'pdf',
+    targetFormat: 'jpg',
+    label: 'PDF to JPG',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image'],
+    engineModule: 'module/pdf/to_jpg',
+  },
+  {
+    id: 'pdf-to-png',
+    category: 'pdf',
+    sourceFormat: 'pdf',
+    targetFormat: 'png',
+    label: 'PDF to PNG',
+    status: 'available',
+    searchKeywords: ['image'],
+    engineModule: 'module/pdf/to_png',
+  },
+  {
+    id: 'pdf-to-docs',
+    category: 'pdf',
+    sourceFormat: 'pdf',
+    targetFormat: 'docx',
+    label: 'PDF to DOCS',
+    status: 'available',
+    searchKeywords: ['docx', 'docs', 'word'],
+    engineModule: 'module/pdf/to_docs',
+  },
+  {
+    id: 'pdf-to-md',
+    category: 'pdf',
+    sourceFormat: 'pdf',
+    targetFormat: 'md',
+    label: 'PDF to MD',
+    status: 'available',
+    searchKeywords: ['markdown'],
+    engineModule: 'module/pdf/to_md',
+  },
+  {
+    id: 'docx-to-pdf',
+    category: 'docx',
+    sourceFormat: 'docx',
+    targetFormat: 'pdf',
+    label: 'DOCX to PDF',
+    status: 'available',
+    searchKeywords: ['docs', 'word'],
+    engineModule: 'module/docx/to_pdf',
+  },
+  {
+    id: 'docx-to-md',
+    category: 'docx',
+    sourceFormat: 'docx',
+    targetFormat: 'md',
+    label: 'DOCX to MD',
+    status: 'available',
+    searchKeywords: ['docs', 'markdown'],
+    engineModule: 'module/docx/to_md',
+  },
+  {
+    id: 'jpg-to-png',
+    category: 'jpg',
+    sourceFormat: 'jpg',
+    targetFormat: 'png',
+    label: 'JPG to PNG',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image'],
+    engineModule: 'module/image/jpg_to_png',
+  },
+  {
+    id: 'jpg-to-webp',
+    category: 'jpg',
+    sourceFormat: 'jpg',
+    targetFormat: 'webp',
+    label: 'JPG to WEBP',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image', 'webp'],
+    engineModule: 'module/image/jpg_to_webp',
+  },
+  {
+    id: 'png-to-jpg',
+    category: 'png',
+    sourceFormat: 'png',
+    targetFormat: 'jpg',
+    label: 'PNG to JPG',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image'],
+    engineModule: 'module/image/png_to_jpg',
+  },
+  {
+    id: 'png-to-webp',
+    category: 'png',
+    sourceFormat: 'png',
+    targetFormat: 'webp',
+    label: 'PNG to WEBP',
+    status: 'available',
+    searchKeywords: ['image', 'webp'],
+    engineModule: 'module/image/png_to_webp',
+  },
+  {
+    id: 'webp-to-png',
+    category: 'webp',
+    sourceFormat: 'webp',
+    targetFormat: 'png',
+    label: 'WEBP to PNG',
+    status: 'available',
+    searchKeywords: ['image'],
+    engineModule: 'module/image/webp_to_png',
+  },
+  {
+    id: 'webp-to-jpg',
+    category: 'webp',
+    sourceFormat: 'webp',
+    targetFormat: 'jpg',
+    label: 'WEBP to JPG',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image'],
+    engineModule: 'module/image/webp_to_jpg',
+  },
+  {
+    id: 'md-to-txt',
+    category: 'md',
+    sourceFormat: 'md',
+    targetFormat: 'txt',
+    label: 'MD to TXT',
+    status: 'available',
+    searchKeywords: ['markdown', 'text', 'plain'],
+    engineModule: 'module/md/to_txt',
+  },
+  {
+    id: 'txt-to-md',
+    category: 'txt',
+    sourceFormat: 'txt',
+    targetFormat: 'md',
+    label: 'TXT to MD',
+    status: 'available',
+    searchKeywords: ['text', 'markdown'],
+    engineModule: 'module/txt/to_md',
+  },
+  {
+    id: 'txt-to-pdf',
+    category: 'txt',
+    sourceFormat: 'txt',
+    targetFormat: 'pdf',
+    label: 'TXT to PDF',
+    status: 'coming-soon',
+    searchKeywords: ['text'],
+  },
+  {
+    id: 'txt-to-docx',
+    category: 'txt',
+    sourceFormat: 'txt',
+    targetFormat: 'docx',
+    label: 'TXT to DOCS',
+    status: 'coming-soon',
+    searchKeywords: ['text', 'word'],
+  },
+  {
+    id: 'csv-to-pdf',
+    category: 'csv',
+    sourceFormat: 'csv',
+    targetFormat: 'pdf',
+    label: 'CSV to PDF',
+    status: 'coming-soon',
+    searchKeywords: ['table', 'data'],
+  },
+  {
+    id: 'svg-to-png',
+    category: 'svg',
+    sourceFormat: 'svg',
+    targetFormat: 'png',
+    label: 'SVG to PNG',
+    status: 'available',
+    searchKeywords: ['vector', 'image'],
+    engineModule: 'module/svg/to_png',
+  },
+  {
+    id: 'svg-to-jpg',
+    category: 'svg',
+    sourceFormat: 'svg',
+    targetFormat: 'jpg',
+    label: 'SVG to JPG',
+    status: 'available',
+    searchKeywords: ['vector', 'jpeg', 'image'],
+    engineModule: 'module/svg/to_jpg',
+  },
+  {
+    id: 'svg-to-webp',
+    category: 'svg',
+    sourceFormat: 'svg',
+    targetFormat: 'webp',
+    label: 'SVG to WEBP',
+    status: 'available',
+    searchKeywords: ['vector', 'image', 'webp'],
+    engineModule: 'module/svg/to_webp',
+  },
+  {
+    id: 'mp3-to-mp4',
+    category: 'mp3',
+    sourceFormat: 'mp3',
+    targetFormat: 'mp4',
+    label: 'MP3 to MP4',
+    status: 'available',
+    searchKeywords: ['audio', 'video'],
+    engineModule: 'module/mp3/to_mp4',
+  },
+  {
+    id: 'mp3-to-wav',
+    category: 'mp3',
+    sourceFormat: 'mp3',
+    targetFormat: 'wav',
+    label: 'MP3 to WAV',
+    status: 'coming-soon',
+    searchKeywords: ['audio', 'sound'],
+  },
+  {
+    id: 'mp4-to-mp3',
+    category: 'mp4',
+    sourceFormat: 'mp4',
+    targetFormat: 'mp3',
+    label: 'MP4 to MP3',
+    status: 'available',
+    searchKeywords: ['video', 'audio', 'extract'],
+    engineModule: 'module/mp4/to_mp3',
+  },
+  {
+    id: 'mp4-to-webp',
+    category: 'mp4',
+    sourceFormat: 'mp4',
+    targetFormat: 'webp',
+    label: 'MP4 to WEBP',
+    status: 'coming-soon',
+    searchKeywords: ['video', 'animated', 'image'],
+  },
+  {
+    id: 'zip-to-tar',
+    category: 'zip',
+    sourceFormat: 'zip',
+    targetFormat: 'tar',
+    label: 'ZIP to TAR',
+    status: 'available',
+    searchKeywords: ['archive', 'compress', 'tarball'],
+    engineModule: 'module/archive/zip_to_tar',
+  },
+  {
+    id: 'zip-to-rar',
+    category: 'zip',
+    sourceFormat: 'zip',
+    targetFormat: 'rar',
+    label: 'ZIP to RAR',
+    status: 'coming-soon',
+    searchKeywords: ['archive', 'compress'],
+  },
+  {
+    id: 'rar-to-zip',
+    category: 'rar',
+    sourceFormat: 'rar',
+    targetFormat: 'zip',
+    label: 'RAR to ZIP',
+    status: 'coming-soon',
+    searchKeywords: ['archive', 'compress', 'extract'],
+  },
+  {
+    id: 'rar-to-tar',
+    category: 'rar',
+    sourceFormat: 'rar',
+    targetFormat: 'tar',
+    label: 'RAR to TAR',
+    status: 'coming-soon',
+    searchKeywords: ['archive', 'compress', 'tarball'],
+  },
+  {
+    id: 'tar-to-zip',
+    category: 'tar',
+    sourceFormat: 'tar',
+    targetFormat: 'zip',
+    label: 'TAR to ZIP',
+    status: 'available',
+    searchKeywords: ['archive', 'compress', 'tarball'],
+    engineModule: 'module/archive/tar_to_zip',
+  },
+  {
+    id: 'tar-to-rar',
+    category: 'tar',
+    sourceFormat: 'tar',
+    targetFormat: 'rar',
+    label: 'TAR to RAR',
+    status: 'coming-soon',
+    searchKeywords: ['archive', 'compress', 'tarball'],
+  },
+];

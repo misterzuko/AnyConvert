@@ -1,0 +1,38 @@
+{
+  "name": "anyconvert",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "optimize:images": "node scripts/optimize-images.mjs"
+  },
+  "dependencies": {
+    "@breezystack/lamejs": "^1.2.7",
+    "docx": "^9.16.2",
+    "docx-preview": "^0.4.1",
+    "html2canvas-pro": "^2.6.6",
+    "jszip": "^3.10.2",
+    "lucide-preact": "^1.86.0",
+    "mp4-muxer": "^5.2.2",
+    "pdf-lib": "^1.17.1",
+    "pdfjs-dist": "^6.5.438",
+    "preact": "^10.27.2"
+  },
+  "devDependencies": {
+    "@preact/preset-vite": "^2.10.6",
+    "@tailwindcss/vite": "^4.3.5",
+    "@testing-library/preact": "^3.2.6",
+    "@types/node": "^20.19.0",
+    "jsdom": "^26.1.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.8.2",
+    "vite": "^7.3.1",
+    "vitest": "^3.2.4"
+  }
+}

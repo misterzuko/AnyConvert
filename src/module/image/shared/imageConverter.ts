@@ -1,0 +1,216 @@
+import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { assertFileSizeLimit, MAX_IMAGE_FILE_BYTES } from '../../shared/limits';
+import { throwIfAborted } from '../../shared/yieldToMain';
+import {
+  ConverterError,
+  type ConversionResult,
+  type ProgressCallback,
+} from '../../types';
+
+export type RasterFormat = 'jpg' | 'png' | 'webp';
+
+export interface RasterConversionOptions {
+  /** Compression quality between 0.1 and 1 (used for JPG and WEBP). */
+  quality?: number;
+  /** Fill color behind transparent pixels when targeting JPG (default '#ffffff'). */
+  backgroundColor?: string;
+}
+
+const FORMAT_META: Record<
+  RasterFormat,
+  {
+    mime: string;
+    ext: string;
+    accept: string;
+    extensionsHint: string;
+    validMimes: readonly string[];
+    validExts: readonly string[];
+  }
+> = {
+  jpg: {
+    mime: 'image/jpeg',
+    ext: 'jpg',
+    accept: '.jpg,.jpeg,image/jpeg',
+    extensionsHint: '.jpg, .jpeg',
+    validMimes: ['image/jpeg', 'image/jpg'],
+    validExts: ['.jpg', '.jpeg'],
+  },
+  png: {
+    mime: 'image/png',
+    ext: 'png',
+    accept: '.png,image/png',
+    extensionsHint: '.png',
+    validMimes: ['image/png'],
+    validExts: ['.png'],
+  },
+  webp: {
+    mime: 'image/webp',
+    ext: 'webp',
+    accept: '.webp,image/webp',
+    extensionsHint: '.webp',
+    validMimes: ['image/webp'],
+    validExts: ['.webp'],
+  },
+};
+
+export function getRasterFormatMeta(format: RasterFormat) {
+  return FORMAT_META[format];
+}
+
+export function isLikelyRasterFile(file: File, format: RasterFormat): boolean {
+  const meta = FORMAT_META[format];
+  const lowerName = file.name.toLowerCase();
+  const hasExt = meta.validExts.some((ext) => lowerName.endsWith(ext));
+  const hasMime = meta.validMimes.includes(file.type.toLowerCase());
+  return hasExt || hasMime;
+}
+
+function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(blob);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      resolve(img);
+    };
+    img.onerror = () => {
+      URL.revokeObjectURL(url);
+      reject(new ConverterError('CONVERSION_FAILED', 'Failed to decode image'));
+    };
+    img.src = url;
+  });
+}
+
+function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  mimeType: string,
+  quality?: number,
+): Promise<Blob> {
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(
+      (blob) => {
+        if (!blob) {
+          reject(
+            new ConverterError(
+              'CONVERSION_FAILED',
+              'Failed to encode output image',
+            ),
+          );
+          return;
+        }
+        resolve(blob);
+      },
+      mimeType,
+      quality,
+    );
+  });
+}
+
+export async function convertRasterImage(
+  file: File,
+  sourceFormat: RasterFormat,
+  targetFormat: RasterFormat,
+  options: RasterConversionOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelyRasterFile(file, sourceFormat)) {
+    throw new ConverterError('INVALID_FILE_TYPE', `Expected ${sourceFormat} file`);
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'Image file is empty');
+  }
+  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+
+  let width = 0;
+  let height = 0;
+  let drawSource: CanvasImageSource;
+  let bitmapToClose: ImageBitmap | null = null;
+
+  if (typeof createImageBitmap === 'function') {
+    try {
+      const bitmap = await createImageBitmap(file);
+      width = bitmap.width;
+      height = bitmap.height;
+      drawSource = bitmap;
+      bitmapToClose = bitmap;
+    } catch {
+      const img = await loadImageElement(file);
+      width = img.naturalWidth || img.width;
+      height = img.naturalHeight || img.height;
+      drawSource = img;
+    }
+  } else {
+    const img = await loadImageElement(file);
+    width = img.naturalWidth || img.width;
+    height = img.naturalHeight || img.height;
+    drawSource = img;
+  }
+
+  if (signal?.aborted) {
+    bitmapToClose?.close();
+    throwIfAborted(signal);
+  }
+
+  if (width <= 0 || height <= 0) {
+    bitmapToClose?.close();
+    throw new ConverterError('EMPTY_FILE', 'Image has zero dimensions');
+  }
+
+  onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 60 });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    bitmapToClose?.close();
+    throw new ConverterError('CONVERSION_FAILED', 'Canvas 2D context unavailable');
+  }
+
+  if (targetFormat === 'jpg') {
+    ctx.fillStyle = options.backgroundColor ?? '#ffffff';
+    ctx.fillRect(0, 0, width, height);
+  }
+
+  ctx.drawImage(drawSource, 0, 0, width, height);
+  bitmapToClose?.close();
+
+  throwIfAborted(signal);
+  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 85 });
+
+  const targetMeta = FORMAT_META[targetFormat];
+  const clampedQuality =
+    targetFormat === 'png'
+      ? undefined
+      : Math.min(1, Math.max(0.1, options.quality ?? 0.92));
+
+  const outputBlob = await canvasToBlob(canvas, targetMeta.mime, clampedQuality);
+
+  // Release canvas memory
+  canvas.width = 0;
+  canvas.height = 0;
+
+  throwIfAborted(signal);
+
+  const baseName = getBaseFileName(file.name);
+  const fileName = `${baseName}.${targetMeta.ext}`;
+
+  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });
+
+  return {
+    artifacts: [
+      {
+        fileName,
+        mimeType: targetMeta.mime,
+        blob: outputBlob,
+        width,
+        height,
+      },
+    ],
+    pageCount: 1,
+  };
+}

@@ -1,0 +1,76 @@
+import { describe, it, expect, beforeEach } from 'vitest';
+import { fireEvent, render, screen } from '@testing-library/preact';
+import { App } from '../App';
+
+describe('Landing page progressive converter disclosure', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    document.documentElement.lang = '';
+  });
+
+  it('renders Navbar AnyConvert logo, tagline, wide SearchBar, 4 File Types, and Footer initially without converter cards', () => {
+    render(<App />);
+
+    expect(screen.getByAltText('AnyConvert')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+      'This App is Yours, Nothing Is Shared...',
+    );
+    expect(screen.getByRole('search')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
+
+    expect(screen.getByRole('button', { name: /PDF/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /DOCX/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /JPG/i })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /PNG/i })).toBeTruthy();
+
+    expect(screen.queryByTestId('converter-results-grid')).toBeNull();
+    expect(screen.getByText(/100% Client-Side/)).toBeTruthy();
+
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.textContent).toContain('V 0.0.1 Beta');
+    expect(footer.textContent).not.toContain('AnyConvert');
+    const githubLink = screen.getByRole('link', { name: /GitHub/i });
+    expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');
+  });
+
+  it('reveals matching converters when clicking a file type and toggles off when clicked again', () => {
+    render(<App />);
+
+    const pdfButton = screen.getByRole('button', { name: /^PDF$/i });
+    fireEvent.click(pdfButton);
+
+    expect(screen.getByTestId('converter-results-grid')).toBeTruthy();
+    expect(screen.getByText('PDF to JPG')).toBeTruthy();
+    expect(screen.getByText('PDF to PNG')).toBeTruthy();
+    expect(screen.getByText('PDF to DOCS')).toBeTruthy();
+    expect(screen.getByText('PDF to MD')).toBeTruthy();
+    expect(screen.queryByText('DOCX to PDF')).toBeNull();
+
+    // Switch to DOCX
+    fireEvent.click(screen.getByRole('button', { name: /^DOCX$/i }));
+    expect(screen.getByText('DOCX to PDF')).toBeTruthy();
+    expect(screen.getByText('DOCX to MD')).toBeTruthy();
+    expect(screen.queryByText('PDF to JPG')).toBeNull();
+
+    // Click DOCX again to collapse
+    fireEvent.click(screen.getByRole('button', { name: /^DOCX$/i }));
+    expect(screen.queryByTestId('converter-results-grid')).toBeNull();
+  });
+
+  it('searches across converters from the centered search bar and supports Reset on empty results', () => {
+    render(<App />);
+
+    const input = screen.getByLabelText('Search converter');
+    fireEvent.input(input, { target: { value: 'md' } });
+
+    expect(screen.getByText('PDF to MD')).toBeTruthy();
+    expect(screen.getByText('DOCX to MD')).toBeTruthy();
+    expect(screen.queryByText('JPG to PNG')).toBeNull();
+
+    fireEvent.input(input, { target: { value: 'xlsx' } });
+    expect(screen.getByText('No matching converters')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
+    expect(screen.queryByTestId('converter-results-grid')).toBeNull();
+  });
+});
