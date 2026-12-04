@@ -167,6 +167,14 @@ export const id: TranslationDictionary = {
         'Gagal mengonversi file. Pastikan file valid.',
     },
   },
+  pwa: {
+    offlineTitle: 'Anda Mode Offline',
+    offlineSubtitle: 'Konversi tetap berjalan lokal di browser Anda.',
+    updateAvailableTitle: 'Update Tersedia',
+    updateAvailableSubtitle: 'Versi baru siap dimuat.',
+    updateNowButton: 'Update Sekarang',
+    updatingButton: 'Memperbarui...',
+  },
   footer: {
     privacyNote: '100% Sisi Klien · Diproses lokal di browser Anda',
   },

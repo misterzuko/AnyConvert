@@ -7,6 +7,7 @@ import { FileTypeSelector } from './components/FileTypeSelector';
 import { Footer } from './components/Footer';
 import { LookMoreModal } from './components/LookMoreModal';
 import { Navbar } from './components/Navbar';
+import { PwaToast } from './components/PwaToast';
 import { SearchBar } from './components/SearchBar';
 import { ToolPreviewModal } from './components/ToolPreviewModal';
 import {
@@ -20,6 +21,7 @@ import { filterConverters } from './data/filterConverters';
 import type { SourceCategory } from './i18n/types';
 import { I18nProvider, useI18n } from './i18n/useI18n';
 import { getConverterModule } from './module/registry';
+import { usePwaStatus } from './pwa/usePwaStatus';
 
 export const VISIBLE_CATEGORIES_STORAGE_KEY = 'anyconvert.visibleCategories';
 
@@ -81,6 +83,7 @@ function LandingWorkspace() {
     item: ConverterItem;
     nonce: number;
   } | null>(null);
+  const pwaStatus = usePwaStatus();
 
   const connectorAreaRef = useRef<HTMLDivElement>(null);
 
@@ -185,6 +188,16 @@ function LandingWorkspace() {
         key={toastState?.nonce ?? 'idle'}
         item={toastState?.item ?? null}
         onDismiss={() => setToastState(null)}
+      />
+
+      <PwaToast
+        showOfflineToast={pwaStatus.showOfflineToast}
+        onDismissOffline={pwaStatus.dismissOffline}
+        needRefresh={pwaStatus.needRefresh}
+        isUpdating={pwaStatus.isUpdating}
+        onUpdateNow={() => void pwaStatus.updateNow()}
+        onDismissUpdate={pwaStatus.dismissUpdate}
+        hasBottomOffset={Boolean(toastState?.item)}
       />
 
       <LookMoreModal

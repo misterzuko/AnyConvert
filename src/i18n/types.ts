@@ -204,6 +204,14 @@ export interface TranslationDictionary {
       genericFailed: string;
     };
   };
+  pwa: {
+    offlineTitle: string;
+    offlineSubtitle: string;
+    updateAvailableTitle: string;
+    updateAvailableSubtitle: string;
+    updateNowButton: string;
+    updatingButton: string;
+  };
   footer: {
     privacyNote: string;
   };

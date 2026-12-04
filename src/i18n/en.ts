@@ -167,6 +167,14 @@ export const en: TranslationDictionary = {
         'Failed to convert this file. Please make sure the file is valid.',
     },
   },
+  pwa: {
+    offlineTitle: 'You are in Offline Mode',
+    offlineSubtitle: 'Conversions continue running locally in your browser.',
+    updateAvailableTitle: 'Update Available',
+    updateAvailableSubtitle: 'A new version is ready to load.',
+    updateNowButton: 'Update Now',
+    updatingButton: 'Updating...',
+  },
   footer: {
     privacyNote: '100% Client-Side · Processed locally in your browser',
   },
