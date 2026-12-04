@@ -62,6 +62,8 @@ npm run build    # Type-check and build production bundle to dist/
 
 Contributions and collaborations are very welcome. You are free to reuse this project or build and extend directly from this repository. Feel free to open an issue or submit a pull request if you would like to collaborate.
 
+All contributors are required to sign the [Contributor License Agreement (CLA)](./CLA.md) before their first Pull Request can be merged. When you open a PR, the CLA bot will prompt you to sign directly via a PR comment.
+
 ## License
 
 This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](./LICENSE) file for details.
