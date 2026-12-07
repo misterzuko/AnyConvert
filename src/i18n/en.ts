@@ -99,6 +99,13 @@ export const en: TranslationDictionary = {
     pageSizeLabel: 'Page size',
     pageSizeAuto: 'Match DOCX',
     pageSizeMatchSlide: 'Match Slide',
+    pageSizeMatchImage: 'Fit Image',
+    scanModeLabel: 'Document style',
+    scanModeNormal: 'Normal',
+    scanModeBwScanner: 'B&W Scanner',
+    scanModeNormalHint: 'Preserves original image colors.',
+    scanModeBwScannerHint:
+      'High-contrast black & white scan with a clean white background.',
     renderQualityLabel: 'Render quality',
     qualityStandard: 'Standard',
     qualityHigh: 'High (Print)',

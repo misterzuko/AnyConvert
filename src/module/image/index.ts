@@ -6,6 +6,12 @@ import {
   type RasterConversionOptions,
   type RasterFormat,
 } from './shared/imageConverter';
+import {
+  convertImageToPdf,
+  type ImageToPdfOptions,
+  type ImageToPdfSourceFormat,
+} from './shared/imageToPdf';
+import { createImageToPdfView } from './shared/ImageToPdfView';
 import { createRasterImageView } from './shared/RasterImageView';
 
 function createRasterModule(
@@ -20,14 +26,40 @@ function createRasterModule(
     sourceFormat,
     targetFormat,
     accept: sourceMeta.accept,
-    convert: (file, options, onProgress) =>
-      convertRasterImage(file, sourceFormat, targetFormat, options, onProgress),
+    convert: (file, options, onProgress, signal) =>
+      convertRasterImage(
+        file,
+        sourceFormat,
+        targetFormat,
+        options,
+        onProgress,
+        signal,
+      ),
     View: createRasterImageView(sourceFormat, targetFormat),
   };
 }
 
+function createImageToPdfModule(
+  id: ConverterToolId,
+  sourceFormat: ImageToPdfSourceFormat,
+): ConverterModule<ImageToPdfOptions> {
+  const sourceMeta = getRasterFormatMeta(sourceFormat);
+  return {
+    id,
+    modulePath: `module/image/${sourceFormat}_to_pdf`,
+    sourceFormat,
+    targetFormat: 'pdf',
+    accept: sourceMeta.accept,
+    convert: (file, options, onProgress, signal) =>
+      convertImageToPdf(file, sourceFormat, options, onProgress, signal),
+    View: createImageToPdfView(sourceFormat),
+  };
+}
+
+export const jpgToPdfModule = createImageToPdfModule('jpg-to-pdf', 'jpg');
 export const jpgToPngModule = createRasterModule('jpg-to-png', 'jpg', 'png');
 export const jpgToWebpModule = createRasterModule('jpg-to-webp', 'jpg', 'webp');
+export const pngToPdfModule = createImageToPdfModule('png-to-pdf', 'png');
 export const pngToJpgModule = createRasterModule('png-to-jpg', 'png', 'jpg');
 export const pngToWebpModule = createRasterModule('png-to-webp', 'png', 'webp');
 export const webpToJpgModule = createRasterModule('webp-to-jpg', 'webp', 'jpg');

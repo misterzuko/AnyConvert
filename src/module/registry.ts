@@ -10,9 +10,11 @@ import { csvToXlsxModule } from './csv/to_xlsx';
 import { docxToMdModule } from './docx/to_md';
 import { docxToPdfModule } from './docx/to_pdf';
 import {
+  jpgToPdfModule,
   jpgToPngModule,
   jpgToWebpModule,
   pngToJpgModule,
+  pngToPdfModule,
   pngToWebpModule,
   webpToJpgModule,
   webpToPngModule,
@@ -51,8 +53,10 @@ const MODULE_REGISTRY: Partial<Record<ConverterToolId, ConverterModule<any>>> = 
   'pptx-to-pdf': pptxToPdfModule,
   'pptx-to-jpg': pptxToJpgModule,
   'pptx-to-png': pptxToPngModule,
+  'jpg-to-pdf': jpgToPdfModule,
   'jpg-to-png': jpgToPngModule,
   'jpg-to-webp': jpgToWebpModule,
+  'png-to-pdf': pngToPdfModule,
   'png-to-jpg': pngToJpgModule,
   'png-to-webp': pngToWebpModule,
   'webp-to-jpg': webpToJpgModule,

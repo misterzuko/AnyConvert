@@ -365,6 +365,16 @@ export const CONVERTERS: readonly ConverterItem[] = [
     engineModule: 'module/pptx/to_png',
   },
   {
+    id: 'jpg-to-pdf',
+    category: 'jpg',
+    sourceFormat: 'jpg',
+    targetFormat: 'pdf',
+    label: 'JPG to PDF',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image', 'document', 'scan', 'scanner'],
+    engineModule: 'module/image/jpg_to_pdf',
+  },
+  {
     id: 'jpg-to-png',
     category: 'jpg',
     sourceFormat: 'jpg',
@@ -383,6 +393,16 @@ export const CONVERTERS: readonly ConverterItem[] = [
     status: 'available',
     searchKeywords: ['jpeg', 'image', 'webp'],
     engineModule: 'module/image/jpg_to_webp',
+  },
+  {
+    id: 'png-to-pdf',
+    category: 'png',
+    sourceFormat: 'png',
+    targetFormat: 'pdf',
+    label: 'PNG to PDF',
+    status: 'available',
+    searchKeywords: ['image', 'document', 'scan', 'scanner'],
+    engineModule: 'module/image/png_to_pdf',
   },
   {
     id: 'png-to-jpg',

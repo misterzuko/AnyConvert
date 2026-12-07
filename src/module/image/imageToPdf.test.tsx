@@ -1,0 +1,250 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact';
+import { PDFDocument } from 'pdf-lib';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../i18n/useI18n';
+import { readBlobAsArrayBuffer } from '../shared/fileReaderUtils';
+import { ConverterError } from '../types';
+import { jpgToPdfModule, pngToPdfModule } from './index';
+import { applyBwScannerFilter } from './shared/scannerFilter';
+
+// Valid 1x1 white PNG
+const TINY_PNG_BYTES = Uint8Array.from([
+  0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d,
+  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+  0x08, 0x02, 0x00, 0x00, 0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00,
+  0x0c, 0x49, 0x44, 0x41, 0x54, 0x08, 0xd7, 0x63, 0xf8, 0xcf, 0xc0, 0x00,
+  0x00, 0x03, 0x01, 0x01, 0x00, 0x18, 0xdd, 0x8d, 0xb0, 0x00, 0x00, 0x00,
+  0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+]);
+
+// Valid 1x1 white JPEG (267 bytes)
+const TINY_JPEG_BYTES = Uint8Array.from(
+  atob(
+    '/9j/2wBDAAYEBQYFBAYGBQYHBwYIChAKCgkJChQODwwQFxQYGBcUFhYaHSUfGhsjHBYWICwgIyYnKSopGR8tMC0oMCUoKSj/2wBDAQcHBwoIChMKChMoGhYaKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCgoKCj/wAARCAABAAEDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAj/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFAEBAAAAAAAAAAAAAAAAAAAAAP/EABQRAQAAAAAAAAAAAAAAAAAAAAD/2gAMAwEAAhEDEQA/AKpAB//Z',
+  ),
+  (c) => c.charCodeAt(0),
+);
+
+describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
+  const originalCreateImageBitmap = globalThis.createImageBitmap;
+  const originalGetContext = HTMLCanvasElement.prototype.getContext;
+  const originalToBlob = HTMLCanvasElement.prototype.toBlob;
+
+  let getImageDataSpy: ReturnType<typeof vi.fn>;
+  let putImageDataSpy: ReturnType<typeof vi.fn>;
+  let encodedMimes: string[];
+  let mockDimensions: { width: number; height: number };
+
+  beforeEach(() => {
+    encodedMimes = [];
+    mockDimensions = { width: 800, height: 400 };
+
+    globalThis.createImageBitmap = vi.fn(async () => ({
+      width: mockDimensions.width,
+      height: mockDimensions.height,
+      close: vi.fn(),
+    })) as unknown as typeof createImageBitmap;
+
+    getImageDataSpy = vi.fn((_x: number, _y: number, w: number, h: number) => ({
+      width: w,
+      height: h,
+      data: new Uint8ClampedArray(w * h * 4).fill(240),
+    }));
+    putImageDataSpy = vi.fn();
+
+    HTMLCanvasElement.prototype.getContext = vi.fn().mockReturnValue({
+      fillStyle: '',
+      fillRect: vi.fn(),
+      drawImage: vi.fn(),
+      getImageData: getImageDataSpy,
+      putImageData: putImageDataSpy,
+    }) as unknown as typeof HTMLCanvasElement.prototype.getContext;
+
+    HTMLCanvasElement.prototype.toBlob = vi.fn(function (
+      this: HTMLCanvasElement,
+      cb: BlobCallback,
+      type?: string,
+    ) {
+      const mime = type ?? 'image/png';
+      encodedMimes.push(mime);
+      const bytes = mime === 'image/jpeg' ? TINY_JPEG_BYTES : TINY_PNG_BYTES;
+      cb(new Blob([bytes], { type: mime }));
+    }) as unknown as typeof HTMLCanvasElement.prototype.toBlob;
+  });
+
+  afterEach(() => {
+    globalThis.createImageBitmap = originalCreateImageBitmap;
+    HTMLCanvasElement.prototype.getContext = originalGetContext;
+    HTMLCanvasElement.prototype.toBlob = originalToBlob;
+    vi.restoreAllMocks();
+  });
+
+  it('normalizes uneven shadowed paper to white and dark ink to black in applyBwScannerFilter', () => {
+    const width = 64;
+    const height = 32;
+    const data = new Uint8ClampedArray(width * height * 4);
+
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        const idx = (y * width + x) * 4;
+        // Left half shadowed warm paper, right half bright paper
+        const isShadowed = x < width / 2;
+        const isInk = y >= 12 && y <= 18 && x % 8 >= 2 && x % 8 <= 4;
+
+        if (isInk) {
+          data[idx] = isShadowed ? 45 : 60;
+          data[idx + 1] = isShadowed ? 45 : 60;
+          data[idx + 2] = isShadowed ? 55 : 65;
+        } else {
+          data[idx] = isShadowed ? 165 : 245;
+          data[idx + 1] = isShadowed ? 160 : 245;
+          data[idx + 2] = isShadowed ? 150 : 242;
+        }
+        data[idx + 3] = 255;
+      }
+    }
+
+    // Also include a transparent pixel to ensure alpha composites over white
+    data[3] = 0;
+
+    applyBwScannerFilter(data, width, height);
+
+    // Every pixel must be monochrome (R === G === B) with full opacity
+    for (let i = 0; i < width * height; i++) {
+      const idx = i * 4;
+      expect(data[idx]).toBe(data[idx + 1]);
+      expect(data[idx + 1]).toBe(data[idx + 2]);
+      expect(data[idx + 3]).toBe(255);
+    }
+
+    // Transparent corner -> pure white
+    expect(data[0]).toBe(255);
+
+    // Shadowed paper sample -> pure white
+    const shadowPaperIdx = (4 * width + 10) * 4;
+    expect(data[shadowPaperIdx]).toBe(255);
+
+    // Bright paper sample -> pure white
+    const brightPaperIdx = (4 * width + 50) * 4;
+    expect(data[brightPaperIdx]).toBe(255);
+
+    // Ink in shadowed region -> pure black
+    const shadowInkIdx = (15 * width + 3) * 4;
+    expect(data[shadowInkIdx]).toBe(0);
+
+    // Ink in bright region -> pure black
+    const brightInkIdx = (15 * width + 51) * 4;
+    expect(data[brightInkIdx]).toBe(0);
+  });
+
+  it('converts JPG to PDF in normal and bw-scanner modes with valid PDF output', async () => {
+    const jpgFile = new File(['jpg-data'], 'receipt.jpg', {
+      type: 'image/jpeg',
+    });
+
+    const normalRes = await jpgToPdfModule.convert(jpgFile, {
+      colorMode: 'normal',
+      pageSize: 'auto',
+    });
+    expect(normalRes.pageCount).toBe(1);
+    expect(normalRes.artifacts[0].fileName).toBe('receipt.pdf');
+    expect(normalRes.artifacts[0].mimeType).toBe('application/pdf');
+    expect(encodedMimes).toEqual(['image/jpeg']);
+    expect(getImageDataSpy).not.toHaveBeenCalled();
+
+    const normalPdf = await PDFDocument.load(
+      await readBlobAsArrayBuffer(normalRes.artifacts[0].blob),
+    );
+    expect(normalPdf.getPageCount()).toBe(1);
+    const autoPage = normalPdf.getPage(0).getSize();
+    expect(autoPage.width).toBeCloseTo(600, 1);
+    expect(autoPage.height).toBeCloseTo(300, 1);
+
+    encodedMimes = [];
+    const scanRes = await jpgToPdfModule.convert(jpgFile, {
+      colorMode: 'bw-scanner',
+      pageSize: 'a4',
+    });
+    expect(getImageDataSpy).toHaveBeenCalledTimes(1);
+    expect(putImageDataSpy).toHaveBeenCalledTimes(1);
+    // B&W scanner encodes as lossless PNG so scanned text stays crisp
+    expect(encodedMimes).toEqual(['image/png']);
+
+    const scanPdf = await PDFDocument.load(
+      await readBlobAsArrayBuffer(scanRes.artifacts[0].blob),
+    );
+    const a4Landscape = scanPdf.getPage(0).getSize();
+    expect(a4Landscape.width).toBeCloseTo(841.89, 1);
+    expect(a4Landscape.height).toBeCloseTo(595.28, 1);
+  });
+
+  it('converts PNG to PDF and respects portrait A4 / Letter and input validation', async () => {
+    mockDimensions = { width: 400, height: 800 };
+    const pngFile = new File(['png-data'], 'scan-note.png', {
+      type: 'image/png',
+    });
+
+    const res = await pngToPdfModule.convert(pngFile, {
+      colorMode: 'normal',
+      pageSize: 'letter',
+    });
+    expect(res.artifacts[0].fileName).toBe('scan-note.pdf');
+    expect(encodedMimes).toEqual(['image/png']);
+
+    const pdf = await PDFDocument.load(
+      await readBlobAsArrayBuffer(res.artifacts[0].blob),
+    );
+    const pageSize = pdf.getPage(0).getSize();
+    expect(pageSize.width).toBeCloseTo(612, 1);
+    expect(pageSize.height).toBeCloseTo(792, 1);
+
+    const wrongFile = new File(['text'], 'notes.txt', { type: 'text/plain' });
+    await expect(pngToPdfModule.convert(wrongFile)).rejects.toBeInstanceOf(
+      ConverterError,
+    );
+    await expect(
+      jpgToPdfModule.convert(
+        new File([], 'empty.jpg', { type: 'image/jpeg' }),
+      ),
+    ).rejects.toMatchObject({ code: 'EMPTY_FILE' });
+  });
+
+  it('renders Document style (Normal vs B&W Scanner) options and converts via UI', async () => {
+    const JpgToPdfView = jpgToPdfModule.View;
+    render(
+      <I18nProvider initialLocale="id">
+        <JpgToPdfView />
+      </I18nProvider>,
+    );
+
+    const input = screen.getByTestId('converter-file-input') as HTMLInputElement;
+    const jpgFile = new File(['jpg-data'], 'ktp.jpg', { type: 'image/jpeg' });
+    fireEvent.change(input, { target: { files: [jpgFile] } });
+
+    const normalBtn = screen.getByRole('button', { name: 'Normal' });
+    const scannerBtn = screen.getByRole('button', {
+      name: 'Scanner Hitam Putih',
+    });
+
+    expect(normalBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(scannerBtn.getAttribute('aria-pressed')).toBe('false');
+
+    fireEvent.click(scannerBtn);
+    expect(scannerBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(normalBtn.getAttribute('aria-pressed')).toBe('false');
+    expect(
+      screen.getByText(/Tampilan scan hitam putih kontras tinggi/i),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'A4' }));
+    fireEvent.click(screen.getByTestId('convert-action-button'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('converter-result')).toBeTruthy();
+    });
+
+    expect(screen.getByText('ktp.pdf')).toBeTruthy();
+    expect(getImageDataSpy).toHaveBeenCalledTimes(1);
+    expect(putImageDataSpy).toHaveBeenCalledTimes(1);
+  });
+});

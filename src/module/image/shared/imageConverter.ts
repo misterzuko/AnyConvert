@@ -81,7 +81,7 @@ function loadImageElement(blob: Blob): Promise<HTMLImageElement> {
   });
 }
 
-function canvasToBlob(
+export function canvasToBlob(
   canvas: HTMLCanvasElement,
   mimeType: string,
   quality?: number,
@@ -106,25 +106,20 @@ function canvasToBlob(
   });
 }
 
-export async function convertRasterImage(
+export interface DecodedRasterSource {
+  width: number;
+  height: number;
+  drawSource: CanvasImageSource;
+  close: () => void;
+}
+
+/**
+ * Decode a raster image File into a CanvasImageSource with its dimensions.
+ */
+export async function decodeRasterSource(
   file: File,
-  sourceFormat: RasterFormat,
-  targetFormat: RasterFormat,
-  options: RasterConversionOptions = {},
-  onProgress?: ProgressCallback,
   signal?: AbortSignal,
-): Promise<ConversionResult> {
-  if (!isLikelyRasterFile(file, sourceFormat)) {
-    throw new ConverterError('INVALID_FILE_TYPE', `Expected ${sourceFormat} file`);
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'Image file is empty');
-  }
-  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
-  throwIfAborted(signal);
-
-  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
-
+): Promise<DecodedRasterSource> {
   let width = 0;
   let height = 0;
   let drawSource: CanvasImageSource;
@@ -150,15 +145,45 @@ export async function convertRasterImage(
     drawSource = img;
   }
 
-  if (signal?.aborted) {
+  const close = () => {
     bitmapToClose?.close();
+    bitmapToClose = null;
+  };
+
+  if (signal?.aborted) {
+    close();
     throwIfAborted(signal);
   }
 
   if (width <= 0 || height <= 0) {
-    bitmapToClose?.close();
+    close();
     throw new ConverterError('EMPTY_FILE', 'Image has zero dimensions');
   }
+
+  return { width, height, drawSource, close };
+}
+
+export async function convertRasterImage(
+  file: File,
+  sourceFormat: RasterFormat,
+  targetFormat: RasterFormat,
+  options: RasterConversionOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelyRasterFile(file, sourceFormat)) {
+    throw new ConverterError('INVALID_FILE_TYPE', `Expected ${sourceFormat} file`);
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'Image file is empty');
+  }
+  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+
+  const decoded = await decodeRasterSource(file, signal);
+  const { width, height, drawSource } = decoded;
 
   onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 60 });
 
@@ -167,7 +192,7 @@ export async function convertRasterImage(
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
-    bitmapToClose?.close();
+    decoded.close();
     throw new ConverterError('CONVERSION_FAILED', 'Canvas 2D context unavailable');
   }
 
@@ -177,7 +202,7 @@ export async function convertRasterImage(
   }
 
   ctx.drawImage(drawSource, 0, 0, width, height);
-  bitmapToClose?.close();
+  decoded.close();
 
   throwIfAborted(signal);
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 85 });

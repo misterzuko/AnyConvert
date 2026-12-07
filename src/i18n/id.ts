@@ -99,6 +99,13 @@ export const id: TranslationDictionary = {
     pageSizeLabel: 'Ukuran halaman',
     pageSizeAuto: 'Sesuai DOCX',
     pageSizeMatchSlide: 'Sesuai Slide',
+    pageSizeMatchImage: 'Sesuai Gambar',
+    scanModeLabel: 'Gaya dokumen',
+    scanModeNormal: 'Normal',
+    scanModeBwScanner: 'Scanner Hitam Putih',
+    scanModeNormalHint: 'Mempertahankan warna asli gambar.',
+    scanModeBwScannerHint:
+      'Tampilan scan hitam putih kontras tinggi dengan latar putih bersih.',
     renderQualityLabel: 'Kualitas render',
     qualityStandard: 'Standar',
     qualityHigh: 'Tinggi (Cetak)',

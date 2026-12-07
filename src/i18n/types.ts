@@ -33,8 +33,10 @@ export type ConverterToolId =
   | 'pptx-to-pdf'
   | 'pptx-to-jpg'
   | 'pptx-to-png'
+  | 'jpg-to-pdf'
   | 'jpg-to-png'
   | 'jpg-to-webp'
+  | 'png-to-pdf'
   | 'png-to-jpg'
   | 'png-to-webp'
   | 'webp-to-png'
@@ -141,6 +143,12 @@ export interface TranslationDictionary {
     pageSizeLabel: string;
     pageSizeAuto: string;
     pageSizeMatchSlide: string;
+    pageSizeMatchImage: string;
+    scanModeLabel: string;
+    scanModeNormal: string;
+    scanModeBwScanner: string;
+    scanModeNormalHint: string;
+    scanModeBwScannerHint: string;
     renderQualityLabel: string;
     qualityStandard: string;
     qualityHigh: string;
