@@ -5,7 +5,7 @@ import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { getRasterFormatMeta, isLikelyRasterFile } from './imageConverter';
 import {
-  convertImageToPdf,
+  convertImagesToPdf,
   type ImagePdfColorMode,
   type ImagePdfPageSize,
   type ImageToPdfSourceFormat,
@@ -55,10 +55,11 @@ export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
         accept={sourceMeta.accept}
         extensionsHint={sourceMeta.extensionsHint}
         validateFile={(file) => isLikelyRasterFile(file, sourceFormat)}
+        multiple
         showPageCountBadge
-        onConvert={(file, onProgress, signal) =>
-          convertImageToPdf(
-            file,
+        onConvertMultiple={(files, onProgress, signal) =>
+          convertImagesToPdf(
+            files,
             sourceFormat,
             { colorMode, pageSize },
             onProgress,

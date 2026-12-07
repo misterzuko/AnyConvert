@@ -1,7 +1,11 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
-import { assertFileSizeLimit, MAX_IMAGE_FILE_BYTES } from '../../shared/limits';
+import {
+  assertFileSizeLimit,
+  MAX_ARCHIVE_FILE_BYTES,
+  MAX_IMAGE_FILE_BYTES,
+} from '../../shared/limits';
 import { throwIfAborted, yieldToMain } from '../../shared/yieldToMain';
 import {
   ConverterError,
@@ -97,38 +101,19 @@ function resolvePageLayout(
   };
 }
 
-/**
- * Converts a JPG or PNG image file into a single-page PDF document in-browser,
- * optionally applying a black-and-white document scanner filter.
- */
-export async function convertImageToPdf(
+async function renderImagePageBytes(
   file: File,
   sourceFormat: ImageToPdfSourceFormat,
-  options: ImageToPdfOptions = {},
-  onProgress?: ProgressCallback,
+  colorMode: ImagePdfColorMode,
   signal?: AbortSignal,
-): Promise<ConversionResult> {
-  if (!isLikelyRasterFile(file, sourceFormat)) {
-    throw new ConverterError(
-      'INVALID_FILE_TYPE',
-      `Expected ${sourceFormat} file`,
-    );
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'Image file is empty');
-  }
-  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
-  throwIfAborted(signal);
-
-  const colorMode: ImagePdfColorMode = options.colorMode ?? 'normal';
-  const pageSize: ImagePdfPageSize = options.pageSize ?? 'auto';
-
-  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
-
+): Promise<{
+  bytes: Uint8Array;
+  embedAsPng: boolean;
+  width: number;
+  height: number;
+}> {
   const decoded = await decodeRasterSource(file, signal);
   const { width, height, drawSource } = decoded;
-
-  onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 40 });
 
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -138,9 +123,6 @@ export async function convertImageToPdf(
     decoded.close();
     throw new ConverterError('CONVERSION_FAILED', 'Canvas 2D context unavailable');
   }
-
-  let encodedBytes: Uint8Array;
-  let embedAsPng: boolean;
 
   try {
     // Composite onto solid white so transparent PNGs or scanned sheets never turn black
@@ -159,47 +141,125 @@ export async function convertImageToPdf(
       ctx.putImageData(imageData, 0, 0);
     }
 
-    onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 70 });
     throwIfAborted(signal);
 
-    embedAsPng = colorMode === 'bw-scanner' || sourceFormat === 'png';
+    const embedAsPng = colorMode === 'bw-scanner' || sourceFormat === 'png';
     const encodeMime = embedAsPng ? 'image/png' : 'image/jpeg';
     const encodeQuality = embedAsPng ? undefined : 0.92;
     const encodedBlob = await canvasToBlob(canvas, encodeMime, encodeQuality);
-    encodedBytes = new Uint8Array(await readBlobAsArrayBuffer(encodedBlob));
+    const bytes = new Uint8Array(await readBlobAsArrayBuffer(encodedBlob));
+
+    return { bytes, embedAsPng, width, height };
   } finally {
     decoded.close();
     canvas.width = 0;
     canvas.height = 0;
   }
+}
 
-  throwIfAborted(signal);
-  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 88 });
-
-  const pdfDoc = await PDFDocument.create();
-  const embeddedImage = embedAsPng
-    ? await pdfDoc.embedPng(encodedBytes)
-    : await pdfDoc.embedJpg(encodedBytes);
-
-  const layout = resolvePageLayout(width, height, pageSize);
-  const page = pdfDoc.addPage([layout.pdfWidth, layout.pdfHeight]);
-
-  if (layout.fillBackground) {
-    page.drawRectangle({
-      x: 0,
-      y: 0,
-      width: layout.pdfWidth,
-      height: layout.pdfHeight,
-      color: rgb(1, 1, 1),
-    });
+/**
+ * Converts one or more JPG or PNG image files into a single multi-page PDF document
+ * in-browser, optionally applying a black-and-white document scanner filter.
+ */
+export async function convertImagesToPdf(
+  files: readonly File[],
+  sourceFormat: ImageToPdfSourceFormat,
+  options: ImageToPdfOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (files.length === 0) {
+    throw new ConverterError('EMPTY_FILE', 'No image files provided');
   }
 
-  page.drawImage(embeddedImage, {
-    x: layout.drawX,
-    y: layout.drawY,
-    width: layout.drawWidth,
-    height: layout.drawHeight,
-  });
+  let totalBytes = 0;
+  for (const file of files) {
+    if (!isLikelyRasterFile(file, sourceFormat)) {
+      throw new ConverterError(
+        'INVALID_FILE_TYPE',
+        `Expected ${sourceFormat} file`,
+      );
+    }
+    if (file.size === 0) {
+      throw new ConverterError('EMPTY_FILE', 'Image file is empty');
+    }
+    assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
+    totalBytes += file.size;
+  }
+
+  if (totalBytes > MAX_ARCHIVE_FILE_BYTES) {
+    throw new ConverterError(
+      'FILE_TOO_LARGE',
+      'Combined image size exceeds the safe browser memory limit',
+    );
+  }
+  throwIfAborted(signal);
+
+  const colorMode: ImagePdfColorMode = options.colorMode ?? 'normal';
+  const pageSize: ImagePdfPageSize = options.pageSize ?? 'auto';
+  const total = files.length;
+
+  onProgress?.({ phase: 'loading', current: 0, total, percent: 8 });
+
+  const pdfDoc = await PDFDocument.create();
+
+  for (let i = 0; i < total; i++) {
+    throwIfAborted(signal);
+    const file = files[i];
+
+    onProgress?.({
+      phase: 'processing',
+      current: i + 1,
+      total,
+      percent: Math.round(12 + (i / total) * 76),
+    });
+
+    const rendered = await renderImagePageBytes(
+      file,
+      sourceFormat,
+      colorMode,
+      signal,
+    );
+    throwIfAborted(signal);
+
+    const embeddedImage = rendered.embedAsPng
+      ? await pdfDoc.embedPng(rendered.bytes)
+      : await pdfDoc.embedJpg(rendered.bytes);
+
+    const layout = resolvePageLayout(rendered.width, rendered.height, pageSize);
+    const page = pdfDoc.addPage([layout.pdfWidth, layout.pdfHeight]);
+
+    if (layout.fillBackground) {
+      page.drawRectangle({
+        x: 0,
+        y: 0,
+        width: layout.pdfWidth,
+        height: layout.pdfHeight,
+        color: rgb(1, 1, 1),
+      });
+    }
+
+    page.drawImage(embeddedImage, {
+      x: layout.drawX,
+      y: layout.drawY,
+      width: layout.drawWidth,
+      height: layout.drawHeight,
+    });
+
+    onProgress?.({
+      phase: 'processing',
+      current: i + 1,
+      total,
+      percent: Math.round(12 + ((i + 1) / total) * 76),
+    });
+
+    if (i + 1 < total) {
+      await yieldToMain();
+    }
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({ phase: 'finalizing', current: total, total, percent: 94 });
 
   const pdfBytes = await pdfDoc.save();
   throwIfAborted(signal);
@@ -207,9 +267,15 @@ export async function convertImageToPdf(
   const pdfCopy = new Uint8Array(pdfBytes.byteLength);
   pdfCopy.set(pdfBytes);
   const outputBlob = new Blob([pdfCopy.buffer], { type: 'application/pdf' });
-  const baseName = getBaseFileName(file.name);
+  const baseName = getBaseFileName(files[0].name);
+  const pageCount = pdfDoc.getPageCount();
 
-  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });
+  onProgress?.({
+    phase: 'finalizing',
+    current: pageCount,
+    total: pageCount,
+    percent: 100,
+  });
 
   return {
     artifacts: [
@@ -218,10 +284,21 @@ export async function convertImageToPdf(
         mimeType: 'application/pdf',
         blob: outputBlob,
         pageNumber: 1,
-        width,
-        height,
       },
     ],
-    pageCount: 1,
+    pageCount,
   };
+}
+
+/**
+ * Converts a single JPG or PNG image file into a PDF document.
+ */
+export async function convertImageToPdf(
+  file: File,
+  sourceFormat: ImageToPdfSourceFormat,
+  options: ImageToPdfOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  return convertImagesToPdf([file], sourceFormat, options, onProgress, signal);
 }

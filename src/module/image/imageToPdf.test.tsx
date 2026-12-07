@@ -5,6 +5,7 @@ import { I18nProvider } from '../../i18n/useI18n';
 import { readBlobAsArrayBuffer } from '../shared/fileReaderUtils';
 import { ConverterError } from '../types';
 import { jpgToPdfModule, pngToPdfModule } from './index';
+import { convertImagesToPdf } from './shared/imageToPdf';
 import { applyBwScannerFilter } from './shared/scannerFilter';
 
 // Valid 1x1 white PNG
@@ -246,5 +247,91 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     expect(screen.getByText('ktp.pdf')).toBeTruthy();
     expect(getImageDataSpy).toHaveBeenCalledTimes(1);
     expect(putImageDataSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it('merges multiple JPG/PNG images into a single multi-page PDF with per-page scanner filter', async () => {
+    const dimsSequence = [
+      { width: 800, height: 400 },
+      { width: 400, height: 800 },
+      { width: 600, height: 600 },
+    ];
+    let callIdx = 0;
+    globalThis.createImageBitmap = vi.fn(async () => {
+      const dims = dimsSequence[callIdx++] ?? { width: 600, height: 600 };
+      return {
+        width: dims.width,
+        height: dims.height,
+        close: vi.fn(),
+      };
+    }) as unknown as typeof createImageBitmap;
+
+    const files = [
+      new File(['p1'], 'hal1.png', { type: 'image/png' }),
+      new File(['p2'], 'hal2.png', { type: 'image/png' }),
+      new File(['p3'], 'hal3.png', { type: 'image/png' }),
+    ];
+
+    const res = await convertImagesToPdf(files, 'png', {
+      colorMode: 'bw-scanner',
+      pageSize: 'a4',
+    });
+
+    expect(res.pageCount).toBe(3);
+    expect(res.artifacts).toHaveLength(1);
+    expect(res.artifacts[0].fileName).toBe('hal1.pdf');
+    expect(getImageDataSpy).toHaveBeenCalledTimes(3);
+    expect(putImageDataSpy).toHaveBeenCalledTimes(3);
+
+    const pdf = await PDFDocument.load(
+      await readBlobAsArrayBuffer(res.artifacts[0].blob),
+    );
+    expect(pdf.getPageCount()).toBe(3);
+    // Page 1 landscape A4, Page 2 portrait A4
+    expect(pdf.getPage(0).getSize().width).toBeCloseTo(841.89, 1);
+    expect(pdf.getPage(1).getSize().width).toBeCloseTo(595.28, 1);
+  });
+
+  it('supports adding, reordering, and removing multiple images in PNG to PDF UI', async () => {
+    const PngToPdfView = pngToPdfModule.View;
+    render(
+      <I18nProvider initialLocale="id">
+        <PngToPdfView />
+      </I18nProvider>,
+    );
+
+    const input = screen.getByTestId('converter-file-input') as HTMLInputElement;
+    expect(input.multiple).toBe(true);
+
+    const fileA = new File(['a'], 'a.png', { type: 'image/png' });
+    const fileB = new File(['b'], 'b.png', { type: 'image/png' });
+    const fileC = new File(['c'], 'c.png', { type: 'image/png' });
+
+    fireEvent.change(input, { target: { files: [fileA, fileB] } });
+    expect(screen.getByTestId('selected-files-list')).toBeTruthy();
+    expect(screen.getAllByTestId('selected-file-item')).toHaveLength(2);
+
+    // Append a 3rd file via Add Files button
+    fireEvent.click(screen.getByTestId('add-files-button'));
+    fireEvent.change(input, { target: { files: [fileC] } });
+    expect(screen.getAllByTestId('selected-file-item')).toHaveLength(3);
+
+    // Move page 2 (b.png) up so order becomes [b.png, a.png, c.png]
+    fireEvent.click(screen.getByLabelText('Geser halaman 2 ke atas'));
+    const itemsAfterMove = screen.getAllByTestId('selected-file-item');
+    expect(itemsAfterMove[0].textContent).toContain('b.png');
+    expect(itemsAfterMove[1].textContent).toContain('a.png');
+
+    // Remove a.png -> 2 files remain: [b.png, c.png]
+    fireEvent.click(screen.getByLabelText('Hapus a.png'));
+    expect(screen.getAllByTestId('selected-file-item')).toHaveLength(2);
+
+    fireEvent.click(screen.getByTestId('convert-action-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('converter-result')).toBeTruthy();
+    });
+
+    // Output filename comes from first remaining file (b.pdf) with 2 pages
+    expect(screen.getByText('b.pdf')).toBeTruthy();
+    expect(screen.getByText(/2 halaman/)).toBeTruthy();
   });
 });

@@ -111,8 +111,17 @@ export interface TranslationDictionary {
     dropzoneHint: string;
     dropzoneTitleFormat: string;
     dropzoneHintFormat: string;
+    dropzoneTitleMultipleFormat: string;
+    dropzoneHintMultipleFormat: string;
     changeFile: string;
+    addMoreFiles: string;
     removeFile: string;
+    clearAllFiles: string;
+    filesSelectedCount: string;
+    fileSelectedSingle: string;
+    moveUpAriaLabel: string;
+    moveDownAriaLabel: string;
+    removeFileAriaLabel: string;
     convertButton: string;
     converting: string;
     loadingDocument: string;
