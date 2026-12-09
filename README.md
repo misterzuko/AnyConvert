@@ -1,6 +1,6 @@
 # AnyConvert
 
-**[AnyConvert](https://anyconvery.my.id)** is a client-side file converter web application that runs **100% locally in your browser**.
+**[AnyConvert](https://anyconvert.my.id)** is a client-side file converter web application that runs **100% locally in your browser**.
 
 ## Why AnyConvert?
 
@@ -17,10 +17,10 @@ This project is currently in **active development**. Several converters are alre
 
 | Category | Available Now | Coming Soon |
 | :--- | :--- | :--- |
-| **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `MD <-> TXT` | `TXT -> PDF / DOCS`, `CSV -> PDF` |
-| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `SVG -> PNG / JPG / WEBP` | - |
-| **Audio & Video** | `MP3 -> MP4`, `MP4 -> MP3` | `MP3 -> WAV`, `MP4 -> WEBP` |
-| **Archives** | `ZIP <-> TAR` | `ZIP -> RAR`, `RAR -> ZIP / TAR`, `TAR -> RAR` |
+| **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `XLSX -> CSV / PDF`, `PPTX -> PDF / JPG / PNG`, `MD <-> TXT`, `TXT -> PDF / DOCS`, `CSV -> XLSX / PDF` | - |
+| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `JPG / PNG -> PDF`, `SVG -> PNG / JPG / WEBP` | - |
+| **Audio & Video** | `MP3 -> MP4 / WAV`, `MP4 -> MP3 / WEBP`, `WAV -> MP3` | - |
+| **Archives** | `ZIP <-> TAR`, `RAR -> ZIP / TAR` | `ZIP -> RAR`, `TAR -> RAR` |
 
 ## Tech Stack
 

@@ -8,6 +8,7 @@ export type SourceCategory =
   | 'jpg'
   | 'png'
   | 'webp'
+  | 'avif'
   | 'md'
   | 'txt'
   | 'csv'
@@ -33,12 +34,18 @@ export type ConverterToolId =
   | 'pptx-to-pdf'
   | 'pptx-to-jpg'
   | 'pptx-to-png'
+  | 'jpg-to-pdf'
   | 'jpg-to-png'
   | 'jpg-to-webp'
+  | 'png-to-pdf'
   | 'png-to-jpg'
   | 'png-to-webp'
   | 'webp-to-png'
   | 'webp-to-jpg'
+  | 'avif-to-pdf'
+  | 'avif-to-jpg'
+  | 'avif-to-png'
+  | 'avif-to-webp'
   | 'md-to-txt'
   | 'txt-to-md'
   | 'txt-to-pdf'
@@ -109,8 +116,17 @@ export interface TranslationDictionary {
     dropzoneHint: string;
     dropzoneTitleFormat: string;
     dropzoneHintFormat: string;
+    dropzoneTitleMultipleFormat: string;
+    dropzoneHintMultipleFormat: string;
     changeFile: string;
+    addMoreFiles: string;
     removeFile: string;
+    clearAllFiles: string;
+    filesSelectedCount: string;
+    fileSelectedSingle: string;
+    moveUpAriaLabel: string;
+    moveDownAriaLabel: string;
+    removeFileAriaLabel: string;
     convertButton: string;
     converting: string;
     loadingDocument: string;
@@ -141,6 +157,12 @@ export interface TranslationDictionary {
     pageSizeLabel: string;
     pageSizeAuto: string;
     pageSizeMatchSlide: string;
+    pageSizeMatchImage: string;
+    scanModeLabel: string;
+    scanModeNormal: string;
+    scanModeBwScanner: string;
+    scanModeNormalHint: string;
+    scanModeBwScannerHint: string;
     renderQualityLabel: string;
     qualityStandard: string;
     qualityHigh: string;
@@ -203,6 +225,14 @@ export interface TranslationDictionary {
       conversionFailed: string;
       genericFailed: string;
     };
+  };
+  pwa: {
+    offlineTitle: string;
+    offlineSubtitle: string;
+    updateAvailableTitle: string;
+    updateAvailableSubtitle: string;
+    updateNowButton: string;
+    updatingButton: string;
   };
   footer: {
     privacyNote: string;
