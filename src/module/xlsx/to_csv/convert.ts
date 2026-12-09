@@ -22,6 +22,24 @@ function sanitizeSheetFileSuffix(name: string): string {
   return name.replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').trim() || 'sheet';
 }
 
+function extractFirstNLines(text: string, maxLines: number): string {
+  let count = 0;
+  let pos = 0;
+  while (count < maxLines) {
+    const nl = text.indexOf('\n', pos);
+    if (nl === -1) {
+      return text;
+    }
+    count++;
+    if (count === maxLines) {
+      const end = nl > 0 && text.charCodeAt(nl - 1) === 13 ? nl - 1 : nl;
+      return text.slice(0, end);
+    }
+    pos = nl + 1;
+  }
+  return '';
+}
+
 export async function convertXlsxToCsv(
   file: File,
   options: XlsxToCsvOptions = {},
@@ -32,7 +50,9 @@ export async function convertXlsxToCsv(
   const exportAllSheets = options.exportAllSheets ?? true;
 
   onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
-  const sheets = await readXlsxSheets(file, signal);
+  const sheets = await readXlsxSheets(file, signal, {
+    firstSheetOnly: !exportAllSheets,
+  });
 
   const selectedSheets = exportAllSheets ? sheets : [sheets[0]];
   const baseName = getBaseFileName(file.name);
@@ -44,8 +64,7 @@ export async function convertXlsxToCsv(
     const sheet = selectedSheets[i];
     const csvText = serializeRowsToCsv(sheet.rows, delimiter);
     if (i === 0) {
-      const previewLines = csvText.split(/\r?\n/).slice(0, 120);
-      firstCsvPreview = previewLines.join('\n');
+      firstCsvPreview = extractFirstNLines(csvText, 120);
     }
 
     const fileName =

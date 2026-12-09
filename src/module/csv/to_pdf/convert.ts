@@ -1,5 +1,6 @@
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
 import { runSequentialBatch } from '../../shared/batchUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsText } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { throwIfAborted } from '../../shared/yieldToMain';
@@ -64,9 +65,7 @@ export async function convertCsvToPdf(
     signal,
   );
 
-  const copy = new Uint8Array(pdfBytes.byteLength);
-  copy.set(pdfBytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
+  const blob = bytesToBlob(pdfBytes, 'application/pdf');
   const baseName = getBaseFileName(file.name);
 
   onProgress?.({
@@ -145,9 +144,7 @@ export async function convertCsvsToPdf(
     signal,
   );
 
-  const copy = new Uint8Array(pdfBytes.byteLength);
-  copy.set(pdfBytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
+  const blob = bytesToBlob(pdfBytes, 'application/pdf');
   const baseName = getBaseFileName(files[0].name);
 
   onProgress?.({

@@ -1,6 +1,11 @@
 import { renderAsync } from 'docx-preview';
 import html2canvas from 'html2canvas-pro';
 import { PDFDocument, rgb } from 'pdf-lib';
+import {
+  compressZlib,
+  drawFlateImageOnPdfPage,
+} from '../../shared/bufferUtils';
+import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
 import type { ProgressCallback } from '../../types';
 
@@ -14,6 +19,13 @@ export interface VisualDocxPdfOptions {
   quality?: DocxPdfQuality;
   /** Respect explicit Word page breaks (default true). */
   preservePageBreaks?: boolean;
+}
+
+export interface VisualDocxPdfResult {
+  pdfBytes: Uint8Array;
+  pageCount: number;
+  wordCount: number;
+  blockCount: number;
 }
 
 const QUALITY_SETTINGS: Record<
@@ -84,43 +96,44 @@ async function waitForAssets(container: HTMLElement): Promise<void> {
       });
     }),
   );
-
-  await new Promise<void>((resolve) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => resolve());
-    } else {
-      setTimeout(resolve, 0);
-    }
-  });
 }
 
-function canvasToBytes(
+async function canvasToBytes(
   canvas: HTMLCanvasElement,
   mime: 'image/jpeg' | 'image/png',
   quality?: number,
 ): Promise<Uint8Array> {
-  return new Promise((resolve, reject) => {
+  const blob = await new Promise<Blob>((resolve, reject) => {
     canvas.toBlob(
-      (blob) => {
-        if (!blob) {
+      (b) => {
+        if (!b) {
           reject(new Error('Failed to encode rendered DOCX page'));
           return;
         }
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (reader.result instanceof ArrayBuffer) {
-            resolve(new Uint8Array(reader.result));
-          } else {
-            reject(new Error('Failed to read encoded page bytes'));
-          }
-        };
-        reader.onerror = () => reject(new Error('Failed to read encoded page bytes'));
-        reader.readAsArrayBuffer(blob);
+        resolve(b);
       },
       mime,
       quality,
     );
   });
+  return new Uint8Array(await readBlobAsArrayBuffer(blob));
+}
+
+function countWordsInText(text: string): number {
+  let count = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    const isSpace =
+      code === 32 || code === 9 || code === 10 || code === 13 || code === 160;
+    if (isSpace) {
+      inWord = false;
+    } else if (!inWord) {
+      inWord = true;
+      count++;
+    }
+  }
+  return count;
 }
 
 /**
@@ -148,7 +161,7 @@ function findCleanWhitespaceCutY(
   const data = imageData.data;
   const rowStride = width * 4;
 
-  // Search from bottom (idealY) upward for a 2px-tall pure white horizontal gap
+  // Search from bottom (idealY) upward for a pure white horizontal gap
   for (let row = bandHeight - 1; row >= 1; row--) {
     let isWhite = true;
     const offset = row * rowStride;
@@ -173,6 +186,8 @@ function findCleanWhitespaceCutY(
 
 /**
  * Check whether a vertical region of `canvas` contains any visible ink.
+ * Scans in bounded 256px horizontal strips so normal non-blank pages exit on
+ * the very first strip (~1–2 MB readback instead of O(P²) full-section readbacks).
  */
 function regionHasVisibleContent(
   ctx: CanvasRenderingContext2D,
@@ -180,21 +195,26 @@ function regionHasVisibleContent(
   startY: number,
   endY: number,
 ): boolean {
-  const h = Math.floor(endY) - Math.floor(startY);
-  if (h <= 2 || width <= 0) return false;
+  const yStart = Math.floor(startY);
+  const yEnd = Math.floor(endY);
+  if (yEnd - yStart <= 2 || width <= 0) return false;
 
-  let imageData: ImageData;
-  try {
-    imageData = ctx.getImageData(0, Math.floor(startY), width, h);
-  } catch {
-    return true;
-  }
-
-  const data = imageData.data;
-  for (let i = 0; i < data.length; i += 16) {
-    const a = data[i + 3];
-    if (a > 12 && (data[i] < 246 || data[i + 1] < 246 || data[i + 2] < 246)) {
+  const STRIP_HEIGHT = 256;
+  for (let y = yStart; y < yEnd; y += STRIP_HEIGHT) {
+    const h = Math.min(STRIP_HEIGHT, yEnd - y);
+    let imageData: ImageData;
+    try {
+      imageData = ctx.getImageData(0, y, width, h);
+    } catch {
       return true;
+    }
+
+    const data = imageData.data;
+    for (let i = 0; i < data.length; i += 16) {
+      const a = data[i + 3];
+      if (a > 12 && (data[i] < 246 || data[i + 1] < 246 || data[i + 2] < 246)) {
+        return true;
+      }
     }
   }
   return false;
@@ -219,7 +239,7 @@ function createPaginationContext(
   return {
     pageW: sectionCanvas.width,
     targetPageH,
-    sectionCtx: sectionCanvas.getContext('2d'),
+    sectionCtx: sectionCanvas.getContext('2d', { willReadFrequently: true }),
     topMarginScaled: Math.min(
       Math.round(targetPageH * 0.2),
       Math.max(0, Math.round(padTopPx * scale)),
@@ -236,6 +256,7 @@ function sliceNextCanvasPage(
   ctx: PaginationContext,
   srcY: number,
   isFirstSlice: boolean,
+  reusableCanvas?: HTMLCanvasElement,
 ): { pageCanvas: HTMLCanvasElement; nextY: number } | null {
   const { pageW, targetPageH, sectionCtx, topMarginScaled, bottomMarginScaled } =
     ctx;
@@ -260,11 +281,11 @@ function sliceNextCanvasPage(
   }
 
   const sliceH = Math.max(1, nextY - srcY);
-  const pageCanvas = document.createElement('canvas');
-  pageCanvas.width = pageW;
-  pageCanvas.height = targetPageH;
+  const pageCanvas = reusableCanvas ?? document.createElement('canvas');
+  if (pageCanvas.width !== pageW) pageCanvas.width = pageW;
+  if (pageCanvas.height !== targetPageH) pageCanvas.height = targetPageH;
 
-  const pageCtx = pageCanvas.getContext('2d');
+  const pageCtx = pageCanvas.getContext('2d', { alpha: false });
   if (pageCtx) {
     pageCtx.fillStyle = '#ffffff';
     pageCtx.fillRect(0, 0, pageW, targetPageH);
@@ -323,40 +344,86 @@ export function paginateSectionCanvas(
   return pages.length > 0 ? pages : [sectionCanvas];
 }
 
-async function paginateSectionCanvasAsync(
-  sectionCanvas: HTMLCanvasElement,
-  nominalPageHeightPx: number,
-  padTopPx: number,
-  padBottomPx: number,
-  scale: number,
-  yieldIfNeeded: () => Promise<boolean>,
-): Promise<HTMLCanvasElement[]> {
-  const ctx = createPaginationContext(
-    sectionCanvas,
-    nominalPageHeightPx,
-    padTopPx,
-    padBottomPx,
-    scale,
+async function embedRenderedCanvasToPdfPage(
+  pdfDoc: PDFDocument,
+  pageCanvas: HTMLCanvasElement,
+  qualityCfg: { scale: number; mime: 'image/jpeg' | 'image/png'; jpegQuality?: number },
+  pdfWidthPt: number,
+  pdfHeightPt: number,
+  sourceWidthPt: number,
+  sourceHeightPt: number,
+  pageSize: DocxPdfPageSize,
+): Promise<void> {
+  const page = pdfDoc.addPage([pdfWidthPt, pdfHeightPt]);
+
+  let rect: { x: number; y: number; width: number; height: number };
+  if (pageSize === 'auto') {
+    rect = { x: 0, y: 0, width: pdfWidthPt, height: pdfHeightPt };
+  } else {
+    page.drawRectangle({
+      x: 0,
+      y: 0,
+      width: pdfWidthPt,
+      height: pdfHeightPt,
+      color: rgb(1, 1, 1),
+    });
+    const fitRatio = Math.min(
+      pdfWidthPt / sourceWidthPt,
+      pdfHeightPt / sourceHeightPt,
+    );
+    const drawW = sourceWidthPt * fitRatio;
+    const drawH = sourceHeightPt * fitRatio;
+    rect = {
+      x: (pdfWidthPt - drawW) / 2,
+      y: (pdfHeightPt - drawH) / 2,
+      width: drawW,
+      height: drawH,
+    };
+  }
+
+  // Lossless mode: bypass canvas PNG encode -> pure-JS UPNG decode -> pako deflate
+  // by compressing opaque RGB directly with native zlib into a /FlateDecode XObject.
+  if (qualityCfg.mime === 'image/png') {
+    try {
+      const ctx = pageCanvas.getContext('2d', { willReadFrequently: true });
+      if (ctx) {
+        const w = pageCanvas.width;
+        const h = pageCanvas.height;
+        const rgba = ctx.getImageData(0, 0, w, h).data;
+        const totalPixels = w * h;
+        const rgbBytes = new Uint8Array(totalPixels * 3);
+        for (let i = 0, j = 0; i < totalPixels * 4; i += 4, j += 3) {
+          rgbBytes[j] = rgba[i];
+          rgbBytes[j + 1] = rgba[i + 1];
+          rgbBytes[j + 2] = rgba[i + 2];
+        }
+        const compressed = await compressZlib(rgbBytes);
+        drawFlateImageOnPdfPage(
+          pdfDoc,
+          page,
+          compressed,
+          w,
+          h,
+          'DeviceRGB',
+          rect,
+        );
+        return;
+      }
+    } catch {
+      // Fallback to PNG encode + pdfDoc.embedPng below
+    }
+  }
+
+  const imgBytes = await canvasToBytes(
+    pageCanvas,
+    qualityCfg.mime,
+    qualityCfg.jpegQuality,
   );
-
-  if (sectionCanvas.height <= Math.round(ctx.targetPageH * 1.04)) {
-    return [sectionCanvas];
-  }
-
-  const pages: HTMLCanvasElement[] = [];
-  let srcY = 0;
-  let isFirstSlice = true;
-
-  while (srcY < sectionCanvas.height) {
-    const sliced = sliceNextCanvasPage(sectionCanvas, ctx, srcY, isFirstSlice);
-    if (!sliced) break;
-    pages.push(sliced.pageCanvas);
-    srcY = sliced.nextY;
-    isFirstSlice = false;
-    await yieldIfNeeded();
-  }
-
-  return pages.length > 0 ? pages : [sectionCanvas];
+  const embeddedImage =
+    qualityCfg.mime === 'image/png'
+      ? await pdfDoc.embedPng(imgBytes)
+      : await pdfDoc.embedJpg(imgBytes);
+  page.drawImage(embeddedImage, rect);
 }
 
 /**
@@ -371,7 +438,7 @@ export async function renderDocxVisuallyToPdfBytes(
   options: VisualDocxPdfOptions = {},
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
-): Promise<{ pdfBytes: Uint8Array; pageCount: number } | null> {
+): Promise<VisualDocxPdfResult | null> {
   if (typeof document === 'undefined' || !document.body) {
     return null;
   }
@@ -414,7 +481,7 @@ export async function renderDocxVisuallyToPdfBytes(
       breakPages: preservePageBreaks,
       ignoreLastRenderedPageBreak: !preservePageBreaks,
       experimental: true,
-      useBase64URL: true,
+      useBase64URL: false,
       renderHeaders: true,
       renderFooters: true,
       renderFootnotes: true,
@@ -441,120 +508,182 @@ export async function renderDocxVisuallyToPdfBytes(
       return null;
     }
 
+    const wordCount = countWordsInText(bodyContainer.textContent ?? '');
+    const blockCount =
+      bodyContainer.querySelectorAll('p, table, h1, h2, h3, h4, h5, h6, li')
+        .length || targets.length;
+
     const pdfDoc = await PDFDocument.create();
     const totalSections = targets.length;
     const yieldIfNeeded = createYieldController(undefined, signal);
+    const reusablePageCanvas = document.createElement('canvas');
 
-    for (let idx = 0; idx < totalSections; idx++) {
-      throwIfAborted(signal);
-      const section = targets[idx];
-      onProgress?.({
-        phase: 'processing',
-        current: idx + 1,
-        total: totalSections,
-        percent: Math.round(35 + ((idx + 0.5) / totalSections) * 55),
-      });
-      await yieldIfNeeded();
-
-      const computed = window.getComputedStyle(section);
-      const widthPx = section.offsetWidth;
-      const fullHeightPx = Math.max(section.offsetHeight, section.scrollHeight);
-      const nominalHeightPx =
-        parseFloat(computed.minHeight) ||
-        parseFloat(computed.height) ||
-        Math.round(widthPx * (841.89 / 595.28));
-      const padTopPx = parseFloat(computed.paddingTop) || 48;
-      const padBottomPx = parseFloat(computed.paddingBottom) || 48;
-
-      const sectionCanvas = await html2canvas(section, {
-        scale: qualityCfg.scale,
-        backgroundColor: '#ffffff',
-        useCORS: true,
-        allowTaint: true,
-        logging: false,
-        width: widthPx,
-        height: fullHeightPx,
-        windowWidth: Math.max(widthPx + 80, 1280),
-      });
-
-      await yieldIfNeeded();
-
-      const pageCanvases = await paginateSectionCanvasAsync(
-        sectionCanvas,
-        nominalHeightPx,
-        padTopPx,
-        padBottomPx,
-        qualityCfg.scale,
-        yieldIfNeeded,
-      );
-
-      const sourceWidthPt = widthPx * 0.75;
-      const sourceHeightPt = nominalHeightPx * 0.75;
-      const isLandscape = sourceWidthPt > sourceHeightPt;
-
-      let pdfWidthPt = sourceWidthPt;
-      let pdfHeightPt = sourceHeightPt;
-      if (pageSize !== 'auto') {
-        const [baseW, baseH] = TARGET_DIMENSIONS[pageSize];
-        pdfWidthPt = isLandscape ? baseH : baseW;
-        pdfHeightPt = isLandscape ? baseW : baseH;
-      }
-
-      for (const pageCanvas of pageCanvases) {
-        const imgBytes = await canvasToBytes(
-          pageCanvas,
-          qualityCfg.mime,
-          qualityCfg.jpegQuality,
-        );
-        const embeddedImage =
-          qualityCfg.mime === 'image/png'
-            ? await pdfDoc.embedPng(imgBytes)
-            : await pdfDoc.embedJpg(imgBytes);
-
-        const page = pdfDoc.addPage([pdfWidthPt, pdfHeightPt]);
-        if (pageSize === 'auto') {
-          page.drawImage(embeddedImage, {
-            x: 0,
-            y: 0,
-            width: pdfWidthPt,
-            height: pdfHeightPt,
-          });
-        } else {
-          page.drawRectangle({
-            x: 0,
-            y: 0,
-            width: pdfWidthPt,
-            height: pdfHeightPt,
-            color: rgb(1, 1, 1),
-          });
-          const fitRatio = Math.min(
-            pdfWidthPt / sourceWidthPt,
-            pdfHeightPt / sourceHeightPt,
-          );
-          const drawW = sourceWidthPt * fitRatio;
-          const drawH = sourceHeightPt * fitRatio;
-          page.drawImage(embeddedImage, {
-            x: (pdfWidthPt - drawW) / 2,
-            y: (pdfHeightPt - drawH) / 2,
-            width: drawW,
-            height: drawH,
-          });
-        }
-
-        if (pageCanvas !== sectionCanvas) {
-          pageCanvas.width = 0;
-          pageCanvas.height = 0;
-        }
+    try {
+      for (let idx = 0; idx < totalSections; idx++) {
+        throwIfAborted(signal);
+        const section = targets[idx];
+        onProgress?.({
+          phase: 'processing',
+          current: idx + 1,
+          total: totalSections,
+          percent: Math.round(35 + ((idx + 0.5) / totalSections) * 55),
+        });
         await yieldIfNeeded();
-      }
 
-      sectionCanvas.width = 0;
-      sectionCanvas.height = 0;
+        const computed = window.getComputedStyle(section);
+        const widthPx = section.offsetWidth;
+        const fullHeightPx = Math.max(section.offsetHeight, section.scrollHeight);
+        const nominalHeightPx =
+          parseFloat(computed.minHeight) ||
+          parseFloat(computed.height) ||
+          Math.round(widthPx * (841.89 / 595.28));
+        const padTopPx = parseFloat(computed.paddingTop) || 48;
+        const padBottomPx = parseFloat(computed.paddingBottom) || 48;
+
+        // Prevent html2canvas from cloning the entire app DOM, Tailwind CSS,
+        // and all N-1 sibling DOCX sections on every section capture (O(N^2)).
+        const sectionCanvas = await html2canvas(section, {
+          scale: qualityCfg.scale,
+          backgroundColor: '#ffffff',
+          useCORS: true,
+          allowTaint: true,
+          logging: false,
+          width: widthPx,
+          height: fullHeightPx,
+          windowWidth: Math.max(widthPx + 80, 1280),
+          ignoreElements: (el) => {
+            if (el === host || el === styleContainer || el === bodyContainer || el === section) {
+              return false;
+            }
+            // Skip all other top-level body children (the Preact app UI)
+            if (el.parentElement === document.body) {
+              return true;
+            }
+            // Skip page stylesheets outside the docx-preview style container
+            if (
+              (el.tagName === 'STYLE' ||
+                (el.tagName === 'LINK' &&
+                  (el as HTMLLinkElement).rel === 'stylesheet')) &&
+              !styleContainer.contains(el)
+            ) {
+              return true;
+            }
+            // Skip sibling DOCX sections (prevents O(N^2) cloning)
+            if (
+              el.tagName === 'SECTION' &&
+              el.classList.contains('docx') &&
+              el !== section
+            ) {
+              return true;
+            }
+            return false;
+          },
+        });
+
+        await yieldIfNeeded();
+
+        const sourceWidthPt = widthPx * 0.75;
+        const sourceHeightPt = nominalHeightPx * 0.75;
+        const isLandscape = sourceWidthPt > sourceHeightPt;
+
+        let pdfWidthPt = sourceWidthPt;
+        let pdfHeightPt = sourceHeightPt;
+        if (pageSize !== 'auto') {
+          const [baseW, baseH] = TARGET_DIMENSIONS[pageSize];
+          pdfWidthPt = isLandscape ? baseH : baseW;
+          pdfHeightPt = isLandscape ? baseW : baseH;
+        }
+
+        const pagCtx = createPaginationContext(
+          sectionCanvas,
+          nominalHeightPx,
+          padTopPx,
+          padBottomPx,
+          qualityCfg.scale,
+        );
+
+        // Stream each page slice onto a single reusable canvas instead of
+        // allocating and holding all page canvases simultaneously in RAM.
+        if (sectionCanvas.height <= Math.round(pagCtx.targetPageH * 1.04)) {
+          await embedRenderedCanvasToPdfPage(
+            pdfDoc,
+            sectionCanvas,
+            qualityCfg,
+            pdfWidthPt,
+            pdfHeightPt,
+            sourceWidthPt,
+            sourceHeightPt,
+            pageSize,
+          );
+          await yieldIfNeeded();
+        } else {
+          let srcY = 0;
+          let isFirstSlice = true;
+          let emittedAny = false;
+
+          while (srcY < sectionCanvas.height) {
+            throwIfAborted(signal);
+            const sliced = sliceNextCanvasPage(
+              sectionCanvas,
+              pagCtx,
+              srcY,
+              isFirstSlice,
+              reusablePageCanvas,
+            );
+            if (!sliced) break;
+            emittedAny = true;
+
+            await embedRenderedCanvasToPdfPage(
+              pdfDoc,
+              sliced.pageCanvas,
+              qualityCfg,
+              pdfWidthPt,
+              pdfHeightPt,
+              sourceWidthPt,
+              sourceHeightPt,
+              pageSize,
+            );
+
+            srcY = sliced.nextY;
+            isFirstSlice = false;
+            await yieldIfNeeded();
+          }
+
+          if (!emittedAny) {
+            await embedRenderedCanvasToPdfPage(
+              pdfDoc,
+              sectionCanvas,
+              qualityCfg,
+              pdfWidthPt,
+              pdfHeightPt,
+              sourceWidthPt,
+              sourceHeightPt,
+              pageSize,
+            );
+          }
+        }
+
+        sectionCanvas.width = 0;
+        sectionCanvas.height = 0;
+      }
+    } finally {
+      reusablePageCanvas.width = 0;
+      reusablePageCanvas.height = 0;
     }
 
     const pdfBytes = await pdfDoc.save();
-    return { pdfBytes, pageCount: pdfDoc.getPageCount() };
+    return {
+      pdfBytes,
+      pageCount: pdfDoc.getPageCount(),
+      wordCount,
+      blockCount,
+    };
   } finally {
+    if (typeof URL.revokeObjectURL === 'function') {
+      for (const img of bodyContainer.querySelectorAll('img[src^="blob:"]')) {
+        URL.revokeObjectURL((img as HTMLImageElement).src);
+      }
+    }
     if (host.parentNode) {
       host.parentNode.removeChild(host);
     }

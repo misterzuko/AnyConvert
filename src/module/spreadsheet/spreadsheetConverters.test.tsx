@@ -113,6 +113,22 @@ describe('Spreadsheet converters (XLSX <-> CSV, XLSX -> PDF, CSV -> PDF)', () =>
       await readBlobAsArrayBuffer(xlsxPdf.artifacts[0].blob),
     );
     expect(loadedXlsxPdf.getPageCount()).toBe(xlsxPdf.pageCount);
+
+    // Single-pass merged multi-XLSX -> PDF
+    const { convertXlsxsToPdf } = await import('../xlsx/to_pdf/convert');
+    const xlsxFile2 = new File([xlsxRes.artifacts[0].blob], 'budget-q2.xlsx', {
+      type: xlsxRes.artifacts[0].mimeType,
+    });
+    const mergedXlsxPdf = await convertXlsxsToPdf([xlsxFile, xlsxFile2], {
+      merge: true,
+    });
+    expect(mergedXlsxPdf.artifacts).toHaveLength(1);
+    expect(mergedXlsxPdf.artifacts[0].fileName).toBe('budget.pdf');
+    expect(mergedXlsxPdf.pageCount).toBeGreaterThanOrEqual(4);
+    const loadedMerged = await PDFDocument.load(
+      await readBlobAsArrayBuffer(mergedXlsxPdf.artifacts[0].blob),
+    );
+    expect(loadedMerged.getPageCount()).toBe(mergedXlsxPdf.pageCount);
   });
 
   it('completes conversions in XlsxToCsvView, XlsxToPdfView, CsvToXlsxView, and CsvToPdfView', async () => {

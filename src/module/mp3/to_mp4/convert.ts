@@ -1,5 +1,6 @@
 import { decodeAudioFromArrayBuffer } from '../../mp4/to_mp3/convert';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob, toOwnedArrayBuffer } from '../../shared/bufferUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import {
   assertFileSizeLimit,
@@ -165,11 +166,9 @@ async function tryEncodeWithWebCodecs(
   drawCoverCard(canvas, title, audioBuffer.duration);
 
   // Copy PCM channels into owned buffers before potential Worker transfer
-  const channels: Float32Array[] = [];
   const channelBuffers: ArrayBuffer[] = [];
   for (let ch = 0; ch < numberOfChannels; ch++) {
     const copied = new Float32Array(audioBuffer.getChannelData(ch));
-    channels.push(copied);
     channelBuffers.push(copied.buffer);
   }
 
@@ -217,7 +216,14 @@ async function tryEncodeWithWebCodecs(
       }
     }
 
-    // Main-thread fallback if Worker or Worker WebCodecs is unavailable
+    // Main-thread fallback if Worker or Worker WebCodecs is unavailable.
+    // Re-read channels from audioBuffer because `channelBuffers` may have been
+    // detached when transferred to the Worker above.
+    const fallbackChannels: Float32Array[] = [];
+    for (let ch = 0; ch < numberOfChannels; ch++) {
+      fallbackChannels.push(audioBuffer.getChannelData(ch));
+    }
+
     const fallbackCanvas = document.createElement('canvas');
     fallbackCanvas.width = width;
     fallbackCanvas.height = height;
@@ -225,7 +231,7 @@ async function tryEncodeWithWebCodecs(
     try {
       const mp4Bytes = await encodeMediaWithWebCodecsCore({
         coverSource: fallbackCanvas,
-        channels,
+        channels: fallbackChannels,
         sampleRate: audioBuffer.sampleRate,
         durationSeconds: audioBuffer.duration,
         width,
@@ -294,24 +300,21 @@ export async function convertMp3ToMp4(
     height = webCodecsResult.height;
   } else {
     throwIfAborted(signal);
-    const workerInput = buffer.slice(0);
     const fallbackResult = await runWorkerTask<
       Mp4EncodeWorkerRequest,
       Mp4EncodeWorkerResult
     >({
       createWorker: createMp4EncodeWorker,
-      payload: { kind: 'fallback-mux', mp3Buffer: workerInput },
-      transfer: [workerInput],
+      payload: { kind: 'fallback-mux', mp3Buffer: buffer },
+      transfer: [buffer],
       onProgress,
       signal,
       fallback: async (sig) => {
         throwIfAborted(sig);
         const res = muxMp3IntoIsoBmff(new Uint8Array(buffer));
         assertMediaDurationLimit(res.durationSeconds);
-        const copy = new Uint8Array(res.mp4Bytes.byteLength);
-        copy.set(res.mp4Bytes);
         return {
-          buffer: copy.buffer,
+          buffer: toOwnedArrayBuffer(res.mp4Bytes),
           durationSeconds: res.durationSeconds,
         };
       },
@@ -324,9 +327,7 @@ export async function convertMp3ToMp4(
   throwIfAborted(signal);
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 95 });
 
-  const mp4Copy = new Uint8Array(mp4Bytes.byteLength);
-  mp4Copy.set(mp4Bytes);
-  const blob = new Blob([mp4Copy.buffer], { type: 'video/mp4' });
+  const blob = bytesToBlob(mp4Bytes, 'video/mp4');
   const fileName = `${baseName}.mp4`;
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });

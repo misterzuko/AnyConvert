@@ -406,6 +406,16 @@ export const CONVERTERS: readonly ConverterItem[] = [
     engineModule: 'module/image/jpg_to_webp',
   },
   {
+    id: 'jpg-to-avif',
+    category: 'jpg',
+    sourceFormat: 'jpg',
+    targetFormat: 'avif',
+    label: 'JPG to AVIF',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image', 'avif'],
+    engineModule: 'module/image/jpg_to_avif',
+  },
+  {
     id: 'png-to-pdf',
     category: 'png',
     sourceFormat: 'png',
@@ -434,6 +444,16 @@ export const CONVERTERS: readonly ConverterItem[] = [
     status: 'available',
     searchKeywords: ['image', 'webp'],
     engineModule: 'module/image/png_to_webp',
+  },
+  {
+    id: 'png-to-avif',
+    category: 'png',
+    sourceFormat: 'png',
+    targetFormat: 'avif',
+    label: 'PNG to AVIF',
+    status: 'available',
+    searchKeywords: ['image', 'avif'],
+    engineModule: 'module/image/png_to_avif',
   },
   {
     id: 'webp-to-png',

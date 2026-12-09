@@ -116,6 +116,7 @@ export function SelectedFilesPanel({
                           ? 'h-full w-full object-cover'
                           : 'h-6 w-6 object-contain'
                       }
+                      loading="lazy"
                       decoding="async"
                     />
                   </span>

@@ -22,7 +22,10 @@ export function createRasterImageView(
   targetFormat: RasterFormat,
 ) {
   const sourceMeta = getRasterFormatMeta(sourceFormat);
-  const supportsQuality = targetFormat === 'jpg' || targetFormat === 'webp';
+  const supportsQuality =
+    targetFormat === 'jpg' ||
+    targetFormat === 'webp' ||
+    targetFormat === 'avif';
   const supportsBackground =
     targetFormat === 'jpg' && sourceFormat !== 'jpg';
 

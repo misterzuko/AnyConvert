@@ -1,4 +1,3 @@
-import JSZip from 'jszip';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
 import {
   assertTotalBatchSizeLimit,
@@ -15,16 +14,14 @@ import {
 } from '../../types';
 import {
   type ArchiveProgressResult,
-  maybeDecompressGzip,
   tarBufferToZipBuffer,
   zipBufferToTarBuffer,
 } from './archiveCore';
 import {
-  extractRarEntries,
+  mergeArchiveBuffers,
   rarBufferToTarBuffer,
   rarBufferToZipBuffer,
 } from './rarExtractor';
-import { buildTarBytes, parseTarEntries, type TarEntry } from './tarCodec';
 
 export type ArchiveFormat = 'zip' | 'tar' | 'rar';
 
@@ -114,18 +111,42 @@ function createArchiveWorker(): Worker {
   });
 }
 
+function validateArchiveFile(file: File, sourceFormat: ArchiveFormat): void {
+  if (sourceFormat === 'zip') {
+    if (!isLikelyZipFile(file)) {
+      throw new ConverterError('INVALID_FILE_TYPE', 'Expected ZIP archive');
+    }
+    if (file.size === 0) {
+      throw new ConverterError('EMPTY_FILE', 'ZIP archive is empty');
+    }
+    return;
+  }
+
+  if (sourceFormat === 'tar') {
+    if (!isLikelyTarFile(file)) {
+      throw new ConverterError('INVALID_FILE_TYPE', 'Expected TAR archive');
+    }
+    if (file.size === 0) {
+      throw new ConverterError('EMPTY_FILE', 'TAR archive is empty');
+    }
+    return;
+  }
+
+  if (!isLikelyRarFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
+  }
+}
+
 export async function convertZipToTar(
   file: File,
   _options: ArchiveConversionOptions = {},
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
 ): Promise<ConversionResult> {
-  if (!isLikelyZipFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected ZIP archive');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'ZIP archive is empty');
-  }
+  validateArchiveFile(file, 'zip');
   assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
   throwIfAborted(signal);
 
@@ -133,14 +154,15 @@ export async function convertZipToTar(
   const buffer = await readBlobAsArrayBuffer(file);
   throwIfAborted(signal);
 
-  const workerInputBuffer = buffer.slice(0);
+  // Transfer `buffer` zero-copy directly; `fallback` only runs if Worker is
+  // unavailable or fails to instantiate before `postMessage` detaches it.
   const { buffer: tarBuffer, entryCount } = await runWorkerTask<
     { kind: 'zip-to-tar'; buffer: ArrayBuffer },
     ArchiveProgressResult
   >({
     createWorker: createArchiveWorker,
-    payload: { kind: 'zip-to-tar', buffer: workerInputBuffer },
-    transfer: [workerInputBuffer],
+    payload: { kind: 'zip-to-tar', buffer },
+    transfer: [buffer],
     onProgress,
     signal,
     fallback: (sig) => zipBufferToTarBuffer(buffer, onProgress, sig),
@@ -175,12 +197,7 @@ export async function convertTarToZip(
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
 ): Promise<ConversionResult> {
-  if (!isLikelyTarFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected TAR archive');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'TAR archive is empty');
-  }
+  validateArchiveFile(file, 'tar');
   assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
   throwIfAborted(signal);
 
@@ -193,7 +210,6 @@ export async function convertTarToZip(
   const buffer = await readBlobAsArrayBuffer(file);
   throwIfAborted(signal);
 
-  const workerInputBuffer = buffer.slice(0);
   const { buffer: zipBuffer, entryCount } = await runWorkerTask<
     { kind: 'tar-to-zip'; buffer: ArrayBuffer; compressionLevel: number },
     ArchiveProgressResult
@@ -201,10 +217,10 @@ export async function convertTarToZip(
     createWorker: createArchiveWorker,
     payload: {
       kind: 'tar-to-zip',
-      buffer: workerInputBuffer,
+      buffer,
       compressionLevel,
     },
-    transfer: [workerInputBuffer],
+    transfer: [buffer],
     onProgress,
     signal,
     fallback: (sig) =>
@@ -240,12 +256,7 @@ export async function convertRarToZip(
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
 ): Promise<ConversionResult> {
-  if (!isLikelyRarFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
-  }
+  validateArchiveFile(file, 'rar');
   assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
   throwIfAborted(signal);
 
@@ -259,7 +270,6 @@ export async function convertRarToZip(
   const buffer = await readBlobAsArrayBuffer(file);
   throwIfAborted(signal);
 
-  const workerInputBuffer = buffer.slice(0);
   const { buffer: zipBuffer, entryCount } = await runWorkerTask<
     {
       kind: 'rar-to-zip';
@@ -272,11 +282,11 @@ export async function convertRarToZip(
     createWorker: createArchiveWorker,
     payload: {
       kind: 'rar-to-zip',
-      buffer: workerInputBuffer,
+      buffer,
       compressionLevel,
       password,
     },
-    transfer: [workerInputBuffer],
+    transfer: [buffer],
     onProgress,
     signal,
     fallback: (sig) =>
@@ -312,12 +322,7 @@ export async function convertRarToTar(
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
 ): Promise<ConversionResult> {
-  if (!isLikelyRarFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
-  }
+  validateArchiveFile(file, 'rar');
   assertFileSizeLimit(file, MAX_ARCHIVE_FILE_BYTES);
   throwIfAborted(signal);
 
@@ -327,7 +332,6 @@ export async function convertRarToTar(
   const buffer = await readBlobAsArrayBuffer(file);
   throwIfAborted(signal);
 
-  const workerInputBuffer = buffer.slice(0);
   const { buffer: tarBuffer, entryCount } = await runWorkerTask<
     { kind: 'rar-to-tar'; buffer: ArrayBuffer; password?: string },
     ArchiveProgressResult
@@ -335,10 +339,10 @@ export async function convertRarToTar(
     createWorker: createArchiveWorker,
     payload: {
       kind: 'rar-to-tar',
-      buffer: workerInputBuffer,
+      buffer,
       password,
     },
-    transfer: [workerInputBuffer],
+    transfer: [buffer],
     onProgress,
     signal,
     fallback: (sig) =>
@@ -366,94 +370,6 @@ export async function convertRarToTar(
     ],
     pageCount: entryCount,
   };
-}
-
-function deduplicateEntryPath(rawPath: string, seen: Set<string>): string {
-  const normalized = rawPath.replace(/^\/+/, '');
-  const key = normalized.toLowerCase();
-  if (!seen.has(key)) {
-    seen.add(key);
-    return normalized;
-  }
-
-  const slashIdx = normalized.lastIndexOf('/');
-  const dir = slashIdx >= 0 ? normalized.slice(0, slashIdx + 1) : '';
-  const base = slashIdx >= 0 ? normalized.slice(slashIdx + 1) : normalized;
-  const dotIdx = base.lastIndexOf('.');
-  const stem = dotIdx > 0 ? base.slice(0, dotIdx) : base;
-  const ext = dotIdx > 0 ? base.slice(dotIdx) : '';
-
-  let suffix = 2;
-  let candidate = `${dir}${stem} (${suffix})${ext}`;
-  while (seen.has(candidate.toLowerCase())) {
-    suffix += 1;
-    candidate = `${dir}${stem} (${suffix})${ext}`;
-  }
-  seen.add(candidate.toLowerCase());
-  return candidate;
-}
-
-async function readArchiveEntries(
-  file: File,
-  sourceFormat: ArchiveFormat,
-  password: string | undefined,
-  onProgress?: ProgressCallback,
-  signal?: AbortSignal,
-): Promise<TarEntry[]> {
-  if (sourceFormat === 'zip') {
-    if (!isLikelyZipFile(file)) {
-      throw new ConverterError('INVALID_FILE_TYPE', 'Expected ZIP archive');
-    }
-    if (file.size === 0) {
-      throw new ConverterError('EMPTY_FILE', 'ZIP archive is empty');
-    }
-    const buffer = await readBlobAsArrayBuffer(file);
-    throwIfAborted(signal);
-    const zip = await JSZip.loadAsync(buffer).catch(() => {
-      throw new ConverterError('CONVERSION_FAILED', 'Invalid ZIP archive');
-    });
-    const zipObjects = Object.values(zip.files);
-    if (zipObjects.length === 0) {
-      throw new ConverterError('EMPTY_FILE', 'ZIP archive contains no entries');
-    }
-    const entries: TarEntry[] = [];
-    for (const zipEntry of zipObjects) {
-      throwIfAborted(signal);
-      const mtimeSeconds = zipEntry.date
-        ? Math.floor(zipEntry.date.getTime() / 1000)
-        : undefined;
-      entries.push({
-        name: zipEntry.name,
-        data: zipEntry.dir ? new Uint8Array(0) : await zipEntry.async('uint8array'),
-        isDirectory: zipEntry.dir,
-        mtimeSeconds,
-      });
-    }
-    return entries;
-  }
-
-  if (sourceFormat === 'tar') {
-    if (!isLikelyTarFile(file)) {
-      throw new ConverterError('INVALID_FILE_TYPE', 'Expected TAR archive');
-    }
-    if (file.size === 0) {
-      throw new ConverterError('EMPTY_FILE', 'TAR archive is empty');
-    }
-    const buffer = await readBlobAsArrayBuffer(file);
-    throwIfAborted(signal);
-    const rawBytes = await maybeDecompressGzip(new Uint8Array(buffer));
-    return parseTarEntries(rawBytes);
-  }
-
-  if (!isLikelyRarFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected RAR archive');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'RAR archive is empty');
-  }
-  const buffer = await readBlobAsArrayBuffer(file);
-  throwIfAborted(signal);
-  return extractRarEntries(buffer, password, onProgress, signal);
 }
 
 export async function convertMultipleArchives(
@@ -497,106 +413,78 @@ export async function convertMultipleArchives(
     );
   }
 
+  for (const file of files) {
+    validateArchiveFile(file, sourceFormat);
+  }
+  throwIfAborted(signal);
+
+  const compressionLevel = Math.min(
+    9,
+    Math.max(1, options.compressionLevel ?? 6),
+  );
   const password = options.password?.trim() || undefined;
-  const seenPaths = new Set<string>();
-  const mergedEntries: TarEntry[] = [];
 
-  for (let i = 0; i < files.length; i++) {
-    throwIfAborted(signal);
-    onProgress?.({
-      phase: i === 0 ? 'loading' : 'processing',
-      current: i + 1,
-      total: files.length,
-      percent: Math.round(10 + (i / files.length) * 60),
-    });
+  onProgress?.({ phase: 'loading', current: 0, total: files.length, percent: 8 });
+  const buffers = await Promise.all(
+    files.map((file) => readBlobAsArrayBuffer(file)),
+  );
+  throwIfAborted(signal);
 
-    const entries = await readArchiveEntries(
-      files[i],
+  const { buffer: outputBuffer, entryCount } = await runWorkerTask<
+    {
+      kind: 'merge-archives';
+      buffers: ArrayBuffer[];
+      sourceFormat: ArchiveFormat;
+      targetFormat: Exclude<ArchiveFormat, 'rar'>;
+      compressionLevel: number;
+      password?: string;
+    },
+    ArchiveProgressResult
+  >({
+    createWorker: createArchiveWorker,
+    payload: {
+      kind: 'merge-archives',
+      buffers,
       sourceFormat,
+      targetFormat,
+      compressionLevel,
       password,
-      onProgress,
-      signal,
-    );
-    for (const entry of entries) {
-      if (entry.isDirectory) {
-        mergedEntries.push(entry);
-      } else {
-        mergedEntries.push({
-          ...entry,
-          name: deduplicateEntryPath(entry.name, seenPaths),
-        });
-      }
-    }
-  }
-
-  throwIfAborted(signal);
-  onProgress?.({
-    phase: 'finalizing',
-    current: files.length,
-    total: files.length,
-    percent: 85,
+    },
+    transfer: buffers,
+    onProgress,
+    signal,
+    fallback: (sig) =>
+      mergeArchiveBuffers(
+        buffers,
+        sourceFormat,
+        targetFormat,
+        compressionLevel,
+        password,
+        onProgress,
+        sig,
+      ),
   });
 
+  throwIfAborted(signal);
   const baseName = getArchiveBaseName(files[0].name);
-  if (targetFormat === 'tar') {
-    const tarBytes = await buildTarBytes(mergedEntries);
-    const copy = new Uint8Array(tarBytes.byteLength);
-    copy.set(tarBytes);
-    const blob = new Blob([copy.buffer], { type: ARCHIVE_META.tar.mime });
-    onProgress?.({
-      phase: 'finalizing',
-      current: mergedEntries.length,
-      total: mergedEntries.length,
-      percent: 100,
-    });
-    return {
-      artifacts: [
-        {
-          fileName: `${baseName}.tar`,
-          mimeType: ARCHIVE_META.tar.mime,
-          blob,
-        },
-      ],
-      pageCount: mergedEntries.length,
-    };
-  }
+  const meta = ARCHIVE_META[targetFormat];
+  const blob = new Blob([outputBuffer], { type: meta.mime });
 
-  const zip = new JSZip();
-  for (const entry of mergedEntries) {
-    const date =
-      entry.mtimeSeconds && entry.mtimeSeconds > 0
-        ? new Date(entry.mtimeSeconds * 1000)
-        : undefined;
-    if (entry.isDirectory) {
-      zip.folder(entry.name);
-    } else {
-      zip.file(entry.name, entry.data, date ? { date } : undefined);
-    }
-  }
-  const level = Math.min(9, Math.max(1, options.compressionLevel ?? 6));
-  const zipBuffer = await zip.generateAsync({
-    type: 'arraybuffer',
-    compression: 'DEFLATE',
-    compressionOptions: { level },
-  });
-  throwIfAborted(signal);
-
-  const blob = new Blob([zipBuffer], { type: ARCHIVE_META.zip.mime });
   onProgress?.({
     phase: 'finalizing',
-    current: mergedEntries.length,
-    total: mergedEntries.length,
+    current: entryCount,
+    total: entryCount,
     percent: 100,
   });
 
   return {
     artifacts: [
       {
-        fileName: `${baseName}.zip`,
-        mimeType: ARCHIVE_META.zip.mime,
+        fileName: `${baseName}.${meta.ext}`,
+        mimeType: meta.mime,
         blob,
       },
     ],
-    pageCount: mergedEntries.length,
+    pageCount: entryCount,
   };
 }

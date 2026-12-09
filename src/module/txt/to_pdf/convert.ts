@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsText } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
@@ -28,7 +29,12 @@ const PAGE_DIMENSIONS: Record<TxtPdfPageSize, [number, number]> = {
 const MARGIN_X = 52;
 const MARGIN_Y = 56;
 
+const NEEDS_SANITIZE_RE = /[\t\u00A0\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026]|[^\x20-\x7E]/;
+
 function sanitizeWinAnsi(text: string): string {
+  if (!text || !NEEDS_SANITIZE_RE.test(text)) {
+    return text;
+  }
   return text
     .replace(/\t/g, '    ')
     .replace(/[\u2018\u2019]/g, "'")
@@ -41,56 +47,126 @@ function sanitizeWinAnsi(text: string): string {
     .replace(/[^\x20-\x7E\xA0-\xFF]/g, '?');
 }
 
-function wrapLine(
+function buildWidthTable(font: PDFFont, fontSize: number): Float32Array {
+  const table = new Float32Array(256);
+  const fallback = font.widthOfTextAtSize('?', fontSize);
+  table.fill(fallback);
+  for (let code = 32; code <= 126; code++) {
+    table[code] = font.widthOfTextAtSize(String.fromCharCode(code), fontSize);
+  }
+  for (let code = 160; code <= 255; code++) {
+    table[code] = font.widthOfTextAtSize(String.fromCharCode(code), fontSize);
+  }
+  return table;
+}
+
+function measureWithTable(text: string, widthTable: Float32Array): number {
+  let w = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    w += code < 256 ? widthTable[code] : widthTable[63];
+  }
+  return w;
+}
+
+function countWordsFast(text: string): number {
+  let count = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    const isSpace = c === 32 || c === 9 || c === 10 || c === 13 || c === 160;
+    if (isSpace) {
+      inWord = false;
+    } else if (!inWord) {
+      inWord = true;
+      count++;
+    }
+  }
+  return count;
+}
+
+function appendWrappedLine(
+  out: string[],
   line: string,
-  font: PDFFont,
-  fontSize: number,
+  widthTable: Float32Array | null,
+  monoCharWidth: number,
   maxWidth: number,
-): string[] {
+): void {
   const safe = sanitizeWinAnsi(line.replace(/\s+$/g, ''));
-  if (!safe) return [''];
+  if (!safe) {
+    out.push('');
+    return;
+  }
+
+  const measure = (s: string) =>
+    widthTable ? measureWithTable(s, widthTable) : s.length * monoCharWidth;
+
+  // Fast path: whole line fits without wrapping
+  if (measure(safe) <= maxWidth) {
+    out.push(safe);
+    return;
+  }
 
   const tokens = safe.split(/(\s+)/);
-  const wrapped: string[] = [];
   let current = '';
+  let currentWidth = 0;
+  const startLen = out.length;
 
-  for (const token of tokens) {
+  for (let ti = 0; ti < tokens.length; ti++) {
+    const token = tokens[ti];
     if (!token) continue;
-    const candidate = current + token;
-    if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
-      current = candidate;
+    const tokenWidth = measure(token);
+    if (currentWidth + tokenWidth <= maxWidth) {
+      current += token;
+      currentWidth += tokenWidth;
       continue;
     }
 
-    if (current.trimEnd()) {
-      wrapped.push(current.trimEnd());
+    const trimmedCurrent = current.trimEnd();
+    if (trimmedCurrent) {
+      out.push(trimmedCurrent);
       current = '';
+      currentWidth = 0;
     }
 
     const trimmedToken = token.trimStart();
     if (!trimmedToken) continue;
 
-    if (font.widthOfTextAtSize(trimmedToken, fontSize) <= maxWidth) {
+    const trimmedWidth = measure(trimmedToken);
+    if (trimmedWidth <= maxWidth) {
       current = trimmedToken;
+      currentWidth = trimmedWidth;
     } else {
       let chunk = '';
-      for (const ch of trimmedToken) {
-        if (font.widthOfTextAtSize(chunk + ch, fontSize) <= maxWidth) {
-          chunk += ch;
+      let chunkWidth = 0;
+      for (let ci = 0; ci < trimmedToken.length; ci++) {
+        const chWidth = widthTable
+          ? (trimmedToken.charCodeAt(ci) < 256
+              ? widthTable[trimmedToken.charCodeAt(ci)]
+              : widthTable[63])
+          : monoCharWidth;
+        if (chunkWidth + chWidth <= maxWidth) {
+          chunk += trimmedToken[ci];
+          chunkWidth += chWidth;
         } else {
-          if (chunk) wrapped.push(chunk);
-          chunk = ch;
+          if (chunk) out.push(chunk);
+          chunk = trimmedToken[ci];
+          chunkWidth = chWidth;
         }
       }
       current = chunk;
+      currentWidth = chunkWidth;
     }
   }
 
-  if (current.trimEnd()) {
-    wrapped.push(current.trimEnd());
+  const tail = current.trimEnd();
+  if (tail) {
+    out.push(tail);
   }
 
-  return wrapped.length > 0 ? wrapped : [''];
+  if (out.length === startLen) {
+    out.push('');
+  }
 }
 
 export async function convertTxtToPdf(
@@ -112,7 +188,7 @@ export async function convertTxtToPdf(
   const raw = await readBlobAsText(file);
   throwIfAborted(signal);
 
-  if (!raw.trim()) {
+  if (!/\S/.test(raw)) {
     throw new ConverterError('EMPTY_FILE', 'Text file has no content');
   }
 
@@ -125,20 +201,34 @@ export async function convertTxtToPdf(
   const contentWidth = pageWidth - MARGIN_X * 2;
 
   const pdfDoc = await PDFDocument.create();
+  const isMono = fontFamily === 'mono';
   const font = await pdfDoc.embedFont(
-    fontFamily === 'mono' ? StandardFonts.Courier : StandardFonts.Helvetica,
+    isMono ? StandardFonts.Courier : StandardFonts.Helvetica,
   );
   const textColor = rgb(0.1, 0.13, 0.19);
+  const monoCharWidth = isMono ? font.widthOfTextAtSize('M', fontSize) : 0;
+  const widthTable = isMono ? null : buildWidthTable(font, fontSize);
 
+  const yieldIfNeeded = createYieldController(undefined, signal);
   const rawLines = raw.replace(/\r\n?/g, '\n').split('\n');
   const wrappedLines: string[] = [];
-  for (const line of rawLines) {
-    wrappedLines.push(...wrapLine(line, font, fontSize, contentWidth));
+
+  for (let i = 0; i < rawLines.length; i++) {
+    appendWrappedLine(
+      wrappedLines,
+      rawLines[i],
+      widthTable,
+      monoCharWidth,
+      contentWidth,
+    );
+    if ((i + 1) % 200 === 0) {
+      await yieldIfNeeded();
+    }
   }
+  throwIfAborted(signal);
 
   let page = pdfDoc.addPage([pageWidth, pageHeight]);
   let cursorY = pageHeight - MARGIN_Y;
-  const yieldIfNeeded = createYieldController(undefined, signal);
   const totalLines = Math.max(1, wrappedLines.length);
 
   for (let i = 0; i < wrappedLines.length; i++) {
@@ -172,11 +262,9 @@ export async function convertTxtToPdf(
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 95 });
   const pdfBytes = await pdfDoc.save();
-  const copy = new Uint8Array(pdfBytes.byteLength);
-  copy.set(pdfBytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
+  const blob = bytesToBlob(pdfBytes, 'application/pdf');
   const baseName = getBaseFileName(file.name);
-  const words = raw.trim().split(/\s+/).length;
+  const words = countWordsFast(raw);
   const pageCount = pdfDoc.getPageCount();
 
   onProgress?.({

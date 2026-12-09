@@ -241,6 +241,16 @@ function stripPrefixFromSpans(spans: TextSpan[], prefixLength: number): TextSpan
   return result.filter((s) => s.text.length > 0);
 }
 
+function appendSpanInPlace(spans: TextSpan[], next: TextSpan): void {
+  if (!next.text) return;
+  const last = spans[spans.length - 1];
+  if (last && last.bold === next.bold && last.italic === next.italic) {
+    last.text += next.text;
+  } else {
+    spans.push({ text: next.text, bold: next.bold, italic: next.italic });
+  }
+}
+
 function appendLineToParagraph(
   target: { text: string; spans: TextSpan[] },
   line: VisualLine,
@@ -251,15 +261,19 @@ function appendLineToParagraph(
     const lastSpan = target.spans[target.spans.length - 1];
     if (lastSpan && lastSpan.text.endsWith('-')) {
       lastSpan.text = lastSpan.text.slice(0, -1);
+      if (lastSpan.text.length === 0) {
+        target.spans.pop();
+      }
     }
-    target.spans = normalizeSpans([...target.spans, ...line.spans]);
+    for (let i = 0; i < line.spans.length; i++) {
+      appendSpanInPlace(target.spans, line.spans[i]);
+    }
   } else {
     target.text = `${target.text} ${line.text}`;
-    target.spans = normalizeSpans([
-      ...target.spans,
-      { text: ' ', bold: false, italic: false },
-      ...line.spans,
-    ]);
+    appendSpanInPlace(target.spans, { text: ' ', bold: false, italic: false });
+    for (let i = 0; i < line.spans.length; i++) {
+      appendSpanInPlace(target.spans, line.spans[i]);
+    }
   }
 }
 
@@ -388,6 +402,22 @@ export function buildBlocksFromLines(
   return blocks;
 }
 
+function countWordsFast(text: string): number {
+  let count = 0;
+  let inWord = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    const isSpace = c === 32 || c === 9 || c === 10 || c === 13 || c === 160;
+    if (isSpace) {
+      inWord = false;
+    } else if (!inWord) {
+      inWord = true;
+      count++;
+    }
+  }
+  return count;
+}
+
 /**
  * Extract structured pages and semantic blocks from a loaded PDF document.
  */
@@ -400,6 +430,32 @@ export async function extractPdfDocument(
   const perPageLines: VisualLine[][] = [];
   const yieldIfNeeded = createYieldController(undefined, signal);
 
+  // Bounded sliding-window prefetch overlaps PDF.js worker getPage/getTextContent
+  // IPC with main-thread visual line reconstruction while bounding memory.
+  const PREFETCH_WINDOW = 4;
+  type PageTextTask = Promise<
+    Awaited<ReturnType<Awaited<ReturnType<PDFDocumentProxy['getPage']>>['getTextContent']>>
+  >;
+  const inFlight = new Map<number, PageTextTask>();
+
+  const schedulePageFetch = (pageNum: number) => {
+    if (pageNum > totalPages || inFlight.has(pageNum)) return;
+    const task = pdfDoc.getPage(pageNum).then(async (page) => {
+      try {
+        return await page.getTextContent();
+      } finally {
+        page.cleanup();
+      }
+    });
+    // Attach noop catch so aborted prefetches never trigger unhandled rejections
+    task.catch(() => undefined);
+    inFlight.set(pageNum, task);
+  };
+
+  for (let p = 1; p <= Math.min(totalPages, PREFETCH_WINDOW); p++) {
+    schedulePageFetch(p);
+  }
+
   for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
     onProgress?.({
       phase: 'processing',
@@ -408,42 +464,47 @@ export async function extractPdfDocument(
       percent: Math.round(((pageNumber - 1) / totalPages) * 80) + 10,
     });
 
-    const page = await pdfDoc.getPage(pageNumber);
-    try {
-      const textContent = await page.getTextContent();
-      const styles = textContent.styles ?? {};
-      const positionedItems: PositionedItem[] = [];
+    schedulePageFetch(pageNumber + PREFETCH_WINDOW - 1);
+    const textContent = await inFlight.get(pageNumber)!;
+    inFlight.delete(pageNumber);
 
-      for (const rawItem of textContent.items) {
-        if (!isTextItem(rawItem) || !rawItem.str) continue;
+    const styles = textContent.styles ?? {};
+    const fontStyleCache = new Map<string, { bold: boolean; italic: boolean }>();
+    const positionedItems: PositionedItem[] = [];
 
-        const transform = rawItem.transform;
-        const x = Number(transform?.[4] ?? 0);
-        const y = Number(transform?.[5] ?? 0);
-        const fontSize =
-          Math.hypot(Number(transform?.[0] ?? 0), Number(transform?.[1] ?? 0)) ||
-          Math.abs(Number(rawItem.height ?? 12)) ||
-          12;
+    for (let i = 0; i < textContent.items.length; i++) {
+      const rawItem = textContent.items[i];
+      if (!isTextItem(rawItem) || !rawItem.str) continue;
 
-        const styleEntry = styles[rawItem.fontName];
-        const fontDescriptor = `${rawItem.fontName ?? ''} ${styleEntry?.fontFamily ?? ''}`;
-        const { bold, italic } = detectFontStyle(fontDescriptor);
+      const transform = rawItem.transform;
+      const x = Number(transform?.[4] ?? 0);
+      const y = Number(transform?.[5] ?? 0);
+      const fontSize =
+        Math.hypot(Number(transform?.[0] ?? 0), Number(transform?.[1] ?? 0)) ||
+        Math.abs(Number(rawItem.height ?? 12)) ||
+        12;
 
-        positionedItems.push({
-          str: rawItem.str,
-          x,
-          y,
-          width: Math.abs(Number(rawItem.width ?? 0)),
-          fontSize,
-          bold,
-          italic,
-        });
+      const fontKey = rawItem.fontName ?? '';
+      let style = fontStyleCache.get(fontKey);
+      if (!style) {
+        const styleEntry = styles[fontKey];
+        const fontDescriptor = `${fontKey} ${styleEntry?.fontFamily ?? ''}`;
+        style = detectFontStyle(fontDescriptor);
+        fontStyleCache.set(fontKey, style);
       }
 
-      perPageLines.push(buildVisualLines(positionedItems));
-    } finally {
-      page.cleanup();
+      positionedItems.push({
+        str: rawItem.str,
+        x,
+        y,
+        width: Math.abs(Number(rawItem.width ?? 0)),
+        fontSize,
+        bold: style.bold,
+        italic: style.italic,
+      });
     }
+
+    perPageLines.push(buildVisualLines(positionedItems));
 
     onProgress?.({
       phase: 'processing',
@@ -462,10 +523,9 @@ export async function extractPdfDocument(
 
   for (let i = 0; i < perPageLines.length; i++) {
     const blocks = buildBlocksFromLines(perPageLines[i], bodyFontSize);
-    for (const block of blocks) {
+    for (let b = 0; b < blocks.length; b++) {
       blockCount += 1;
-      const words = block.text.trim().split(/\s+/).filter(Boolean);
-      wordCount += words.length;
+      wordCount += countWordsFast(blocks[b].text);
     }
     pages.push({
       pageNumber: i + 1,

@@ -60,9 +60,11 @@ function createImageToPdfModule(
 export const jpgToPdfModule = createImageToPdfModule('jpg-to-pdf', 'jpg');
 export const jpgToPngModule = createRasterModule('jpg-to-png', 'jpg', 'png');
 export const jpgToWebpModule = createRasterModule('jpg-to-webp', 'jpg', 'webp');
+export const jpgToAvifModule = createRasterModule('jpg-to-avif', 'jpg', 'avif');
 export const pngToPdfModule = createImageToPdfModule('png-to-pdf', 'png');
 export const pngToJpgModule = createRasterModule('png-to-jpg', 'png', 'jpg');
 export const pngToWebpModule = createRasterModule('png-to-webp', 'png', 'webp');
+export const pngToAvifModule = createRasterModule('png-to-avif', 'png', 'avif');
 export const webpToJpgModule = createRasterModule('webp-to-jpg', 'webp', 'jpg');
 export const webpToPngModule = createRasterModule('webp-to-png', 'webp', 'png');
 export const avifToPdfModule = createImageToPdfModule('avif-to-pdf', 'avif');

@@ -1,6 +1,5 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
-import { convertFilesToPdfWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import { isLikelyXlsxFile } from '../../spreadsheet/shared/csvCodec';
 import type {
@@ -8,7 +7,7 @@ import type {
   TablePdfPageSize,
 } from '../../spreadsheet/shared/tableToPdf';
 import type { ConverterModuleViewProps } from '../../types';
-import { convertXlsxToPdf } from './convert';
+import { convertXlsxsToPdf, convertXlsxToPdf } from './convert';
 
 export function XlsxToPdfView(_props: ConverterModuleViewProps) {
   const { t } = useI18n();
@@ -47,16 +46,15 @@ export function XlsxToPdfView(_props: ConverterModuleViewProps) {
         )
       }
       onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
-        convertFilesToPdfWithMerge(
+        convertXlsxsToPdf(
           files,
-          mergeOpts?.merge ?? true,
-          (file, prog, sig) =>
-            convertXlsxToPdf(
-              file,
-              { pageSize, orientation, showGridlines, showSheetTitles },
-              prog,
-              sig,
-            ),
+          {
+            pageSize,
+            orientation,
+            showGridlines,
+            showSheetTitles,
+            merge: mergeOpts?.merge ?? true,
+          },
           onProgress,
           signal,
         )

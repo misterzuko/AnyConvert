@@ -1,4 +1,5 @@
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { throwIfAborted } from '../../shared/yieldToMain';
 import type { ConversionResult, ProgressCallback } from '../../types';
 import { parsePptxFile } from '../shared/pptxParser';
@@ -25,43 +26,45 @@ export async function convertPptxToPdf(
 ): Promise<ConversionResult> {
   onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 10 });
   const presentation = await parsePptxFile(file, signal);
-  throwIfAborted(signal);
+  try {
+    throwIfAborted(signal);
 
-  const { pdfBytes, pageCount } = await renderPptxToPdfBytes(
-    presentation,
-    options,
-    onProgress,
-    signal,
-  );
-  throwIfAborted(signal);
+    const { pdfBytes, pageCount } = await renderPptxToPdfBytes(
+      presentation,
+      options,
+      onProgress,
+      signal,
+    );
+    throwIfAborted(signal);
 
-  onProgress?.({
-    phase: 'finalizing',
-    current: pageCount,
-    total: pageCount,
-    percent: 96,
-  });
+    onProgress?.({
+      phase: 'finalizing',
+      current: pageCount,
+      total: pageCount,
+      percent: 96,
+    });
 
-  const baseName = getBaseFileName(file.name);
-  const pdfCopy = new Uint8Array(pdfBytes.byteLength);
-  pdfCopy.set(pdfBytes);
-  const blob = new Blob([pdfCopy.buffer], { type: 'application/pdf' });
+    const baseName = getBaseFileName(file.name);
+    const blob = bytesToBlob(pdfBytes, 'application/pdf');
 
-  onProgress?.({
-    phase: 'finalizing',
-    current: pageCount,
-    total: pageCount,
-    percent: 100,
-  });
+    onProgress?.({
+      phase: 'finalizing',
+      current: pageCount,
+      total: pageCount,
+      percent: 100,
+    });
 
-  return {
-    artifacts: [
-      {
-        fileName: `${baseName}.pdf`,
-        mimeType: 'application/pdf',
-        blob,
-      },
-    ],
-    pageCount,
-  };
+    return {
+      artifacts: [
+        {
+          fileName: `${baseName}.pdf`,
+          mimeType: 'application/pdf',
+          blob,
+        },
+      ],
+      pageCount,
+    };
+  } finally {
+    presentation.cleanup?.();
+  }
 }

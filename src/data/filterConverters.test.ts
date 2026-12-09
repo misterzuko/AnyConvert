@@ -23,11 +23,11 @@ describe('filterConverters', () => {
 
     expect(
       filterConverters(CONVERTERS, { category: 'jpg', query: '' }).map((t) => t.id),
-    ).toEqual(['jpg-to-pdf', 'jpg-to-png', 'jpg-to-webp']);
+    ).toEqual(['jpg-to-pdf', 'jpg-to-png', 'jpg-to-webp', 'jpg-to-avif']);
 
     expect(
       filterConverters(CONVERTERS, { category: 'png', query: '' }).map((t) => t.id),
-    ).toEqual(['png-to-pdf', 'png-to-jpg', 'png-to-webp']);
+    ).toEqual(['png-to-pdf', 'png-to-jpg', 'png-to-webp', 'png-to-avif']);
   });
 
   it('searches across all converters when query is entered without selected file type', () => {

@@ -656,6 +656,8 @@ export function ConverterShell({
                           <img
                             src={previewUrl}
                             alt={artifact.fileName}
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-full max-w-full object-contain"
                           />
                         </div>

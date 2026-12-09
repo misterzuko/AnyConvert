@@ -1,3 +1,4 @@
+import { createThrottledProgress } from '../shared/bufferUtils';
 import type { WorkerOutboundMessage } from '../shared/workerRunner';
 import { ConverterError, type ConversionProgress } from '../types';
 import {
@@ -7,6 +8,7 @@ import {
   zipBufferToTarBuffer,
 } from './shared/archiveCore';
 import {
+  mergeArchiveBuffers,
   rarBufferToTarBuffer,
   rarBufferToZipBuffer,
 } from './shared/rarExtractor';
@@ -21,6 +23,14 @@ export type ArchiveWorkerRequest =
       password?: string;
     }
   | { kind: 'rar-to-tar'; buffer: ArrayBuffer; password?: string }
+  | {
+      kind: 'merge-archives';
+      buffers: ArrayBuffer[];
+      sourceFormat: 'zip' | 'tar' | 'rar';
+      targetFormat: 'zip' | 'tar';
+      compressionLevel: number;
+      password?: string;
+    }
   | {
       kind: 'bundle-zip';
       items: { fileName: string; buffer: ArrayBuffer }[];
@@ -39,9 +49,9 @@ function post(
 
 self.onmessage = async (event: MessageEvent<ArchiveWorkerRequest>) => {
   const req = event.data;
-  const onProgress = (progress: ConversionProgress) => {
+  const onProgress = createThrottledProgress((progress: ConversionProgress) => {
     post({ type: 'progress', progress });
-  };
+  }, 60);
 
   try {
     if (req.kind === 'zip-to-tar') {
@@ -74,6 +84,19 @@ self.onmessage = async (event: MessageEvent<ArchiveWorkerRequest>) => {
     if (req.kind === 'rar-to-tar') {
       const res = await rarBufferToTarBuffer(
         req.buffer,
+        req.password,
+        onProgress,
+      );
+      post({ type: 'result', payload: res }, [res.buffer]);
+      return;
+    }
+
+    if (req.kind === 'merge-archives') {
+      const res = await mergeArchiveBuffers(
+        req.buffers,
+        req.sourceFormat,
+        req.targetFormat,
+        req.compressionLevel,
         req.password,
         onProgress,
       );

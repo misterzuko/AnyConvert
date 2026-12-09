@@ -7,11 +7,11 @@ import {
   type ProgressCallback,
 } from '../../types';
 
-export type RasterFormat = 'jpg' | 'png' | 'webp';
-export type RasterSourceFormat = RasterFormat | 'avif';
+export type RasterFormat = 'jpg' | 'png' | 'webp' | 'avif';
+export type RasterSourceFormat = RasterFormat;
 
 export interface RasterConversionOptions {
-  /** Compression quality between 0.1 and 1 (used for JPG and WEBP). */
+  /** Compression quality between 0.1 and 1 (used for JPG, WEBP, and AVIF). */
   quality?: number;
   /** Fill color behind transparent pixels when targeting JPG (default '#ffffff'). */
   backgroundColor?: string;
@@ -202,7 +202,7 @@ export async function convertRasterImage(
   const canvas = document.createElement('canvas');
   canvas.width = width;
   canvas.height = height;
-  const ctx = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d', { alpha: targetFormat !== 'jpg' });
   if (!ctx) {
     decoded.close();
     throw new ConverterError('CONVERSION_FAILED', 'Canvas 2D context unavailable');
@@ -230,6 +230,13 @@ export async function convertRasterImage(
   // Release canvas memory
   canvas.width = 0;
   canvas.height = 0;
+
+  if (targetFormat === 'avif' && outputBlob.type !== targetMeta.mime) {
+    throw new ConverterError(
+      'CONVERSION_FAILED',
+      'Browser does not support native AVIF encoding',
+    );
+  }
 
   throwIfAborted(signal);
 

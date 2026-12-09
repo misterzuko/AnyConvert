@@ -6,6 +6,7 @@ import {
   type ConvertedArtifact,
   type ProgressCallback,
 } from '../types';
+import { bytesToBlob } from './bufferUtils';
 import {
   readBlobAsArrayBuffer,
   readBlobAsText,
@@ -188,14 +189,12 @@ export async function mergePdfArtifacts(
 
   throwIfAborted(signal);
   const bytes = await mergedPdf.save();
-  const copy = new Uint8Array(bytes.byteLength);
-  copy.set(bytes);
 
   return {
     artifact: {
       fileName: outputFileName,
       mimeType: 'application/pdf',
-      blob: new Blob([copy.buffer], { type: 'application/pdf' }),
+      blob: bytesToBlob(bytes, 'application/pdf'),
     },
     pageCount: mergedPdf.getPageCount(),
   };

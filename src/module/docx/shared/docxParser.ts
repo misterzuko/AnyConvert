@@ -266,17 +266,11 @@ function parseNumberingFormats(xmlText: string): Map<string, boolean> {
   return result;
 }
 
-export async function parseDocxFile(file: File): Promise<ParsedDocxDocument> {
-  if (!isLikelyDocxFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected DOCX file');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'DOCX file is empty');
-  }
-
+export async function parseDocxBuffer(
+  buffer: ArrayBuffer,
+): Promise<ParsedDocxDocument> {
   let zip: JSZip;
   try {
-    const buffer = await readBlobAsArrayBuffer(file);
     zip = await JSZip.loadAsync(buffer);
   } catch {
     throw new ConverterError(
@@ -293,16 +287,20 @@ export async function parseDocxFile(file: File): Promise<ParsedDocxDocument> {
     );
   }
 
-  const documentXml = await documentEntry.async('string');
-
   const relsEntry = zip.file('word/_rels/document.xml.rels');
-  const rels = relsEntry
-    ? parseRelationships(await relsEntry.async('string'))
-    : new Map<string, string>();
-
   const numberingEntry = zip.file('word/numbering.xml');
-  const numberingOrdered = numberingEntry
-    ? parseNumberingFormats(await numberingEntry.async('string'))
+
+  const [documentXml, relsXml, numberingXml] = await Promise.all([
+    documentEntry.async('string'),
+    relsEntry ? relsEntry.async('string') : Promise.resolve(null),
+    numberingEntry ? numberingEntry.async('string') : Promise.resolve(null),
+  ]);
+
+  const rels = relsXml
+    ? parseRelationships(relsXml)
+    : new Map<string, string>();
+  const numberingOrdered = numberingXml
+    ? parseNumberingFormats(numberingXml)
     : new Map<string, boolean>();
 
   const parser = new DOMParser();
@@ -383,4 +381,15 @@ export async function parseDocxFile(file: File): Promise<ParsedDocxDocument> {
   }
 
   return { blocks, wordCount };
+}
+
+export async function parseDocxFile(file: File): Promise<ParsedDocxDocument> {
+  if (!isLikelyDocxFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected DOCX file');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'DOCX file is empty');
+  }
+  const buffer = await readBlobAsArrayBuffer(file);
+  return parseDocxBuffer(buffer);
 }

@@ -1,4 +1,18 @@
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import {
+  lineTo,
+  moveTo,
+  PDFDocument,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  setLineWidth,
+  setStrokingColor,
+  StandardFonts,
+  stroke,
+  type PDFFont,
+  type PDFOperator,
+  type PDFPage,
+} from 'pdf-lib';
 import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
 import type { ProgressCallback } from '../../types';
 
@@ -27,7 +41,12 @@ const MARGIN_Y = 36;
 const CELL_PAD_X = 5;
 const CELL_PAD_Y = 4;
 
+const NEEDS_SANITIZE_RE = /[\t\u00A0\u2013\u2014\u2018\u2019\u201C\u201D\u2026]|[^\x20-\x7E\n]/;
+
 function sanitizeWinAnsi(text: string): string {
+  if (!text || !NEEDS_SANITIZE_RE.test(text)) {
+    return text;
+  }
   return text
     .replace(/\t/g, '  ')
     .replace(/[\u2018\u2019]/g, "'")
@@ -39,18 +58,56 @@ function sanitizeWinAnsi(text: string): string {
     .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '?');
 }
 
+/**
+ * Precompute single-character widths for WinAnsi codes (0..255) at `fontSize`
+ * so text wrapping runs in O(N) typed-array additions instead of O(W²)
+ * `font.widthOfTextAtSize` glyph allocations.
+ */
+function buildWinAnsiWidthTable(font: PDFFont, fontSize: number): Float32Array {
+  const table = new Float32Array(256);
+  const fallbackWidth = font.widthOfTextAtSize('?', fontSize);
+  table.fill(fallbackWidth);
+  for (let code = 32; code <= 126; code++) {
+    table[code] = font.widthOfTextAtSize(String.fromCharCode(code), fontSize);
+  }
+  for (let code = 160; code <= 255; code++) {
+    table[code] = font.widthOfTextAtSize(String.fromCharCode(code), fontSize);
+  }
+  return table;
+}
+
+function measureFast(text: string, widthTable: Float32Array): number {
+  let w = 0;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    w += code < 256 ? widthTable[code] : widthTable[63];
+  }
+  return w;
+}
+
 function wrapCellText(
   text: string,
-  font: PDFFont,
-  fontSize: number,
+  widthTable: Float32Array,
   maxWidth: number,
 ): string[] {
   const safe = sanitizeWinAnsi(text);
   if (!safe) return [''];
-  const result: string[] = [];
 
-  for (const rawLine of safe.split('\n')) {
-    const trimmed = rawLine.trim();
+  // Fast path: single-line text that fits within maxWidth without wrapping
+  if (safe.indexOf('\n') === -1) {
+    const trimmed = safe.trim();
+    if (!trimmed) return [''];
+    if (measureFast(trimmed, widthTable) <= maxWidth) {
+      return [trimmed];
+    }
+  }
+
+  const spaceWidth = widthTable[32];
+  const result: string[] = [];
+  const rawLines = safe.split('\n');
+
+  for (let li = 0; li < rawLines.length; li++) {
+    const trimmed = rawLines[li].trim();
     if (!trimmed) {
       result.push('');
       continue;
@@ -58,28 +115,42 @@ function wrapCellText(
 
     const words = trimmed.split(/\s+/);
     let current = '';
-    for (const word of words) {
-      const candidate = current ? `${current} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
-        current = candidate;
+    let currentWidth = 0;
+
+    for (let wi = 0; wi < words.length; wi++) {
+      const word = words[wi];
+      const wordWidth = measureFast(word, widthTable);
+      const nextWidth = current ? currentWidth + spaceWidth + wordWidth : wordWidth;
+
+      if (nextWidth <= maxWidth) {
+        current = current ? `${current} ${word}` : word;
+        currentWidth = nextWidth;
       } else {
         if (current) {
           result.push(current);
           current = '';
+          currentWidth = 0;
         }
-        if (font.widthOfTextAtSize(word, fontSize) > maxWidth) {
+        if (wordWidth > maxWidth) {
           let chunk = '';
-          for (const ch of word) {
-            if (font.widthOfTextAtSize(chunk + ch, fontSize) <= maxWidth) {
-              chunk += ch;
+          let chunkWidth = 0;
+          for (let ci = 0; ci < word.length; ci++) {
+            const code = word.charCodeAt(ci);
+            const chWidth = code < 256 ? widthTable[code] : widthTable[63];
+            if (chunkWidth + chWidth <= maxWidth) {
+              chunk += word[ci];
+              chunkWidth += chWidth;
             } else {
               if (chunk) result.push(chunk);
-              chunk = ch;
+              chunk = word[ci];
+              chunkWidth = chWidth;
             }
           }
           current = chunk;
+          currentWidth = chunkWidth;
         } else {
           current = word;
+          currentWidth = wordWidth;
         }
       }
     }
@@ -91,9 +162,8 @@ function wrapCellText(
 
 function computeColumnWidths(
   rows: string[][],
-  font: PDFFont,
-  boldFont: PDFFont,
-  fontSize: number,
+  regularWidths: Float32Array,
+  boldWidths: Float32Array,
   printableWidth: number,
 ): number[] {
   const colCount = rows.reduce((max, row) => Math.max(max, row.length), 0);
@@ -106,8 +176,8 @@ function computeColumnWidths(
     let maxW = 36;
     for (let r = 0; r < sampleRows.length; r++) {
       const cell = sanitizeWinAnsi(sampleRows[r]?.[c] ?? '');
-      const f = r === 0 ? boldFont : font;
-      const measured = f.widthOfTextAtSize(cell.slice(0, 48), fontSize) + CELL_PAD_X * 2 + 4;
+      const table = r === 0 ? boldWidths : regularWidths;
+      const measured = measureFast(cell.slice(0, 48), table) + CELL_PAD_X * 2 + 4;
       if (measured > maxW) maxW = measured;
     }
     rawWidths[c] = Math.min(200, Math.max(32, maxW));
@@ -146,6 +216,11 @@ function resolvePageDimensions(
   return maxCols > 5 ? [portraitH, portraitW] : [portraitW, portraitH];
 }
 
+interface MeasuredRow {
+  cellLines: string[][];
+  rowHeight: number;
+}
+
 /**
  * Render one or more tabular sheets into a paginated PDF document via `pdf-lib`.
  */
@@ -177,6 +252,23 @@ export async function renderTablesToPdfBytes(
   const textColor = rgb(0.1, 0.13, 0.19);
   const titleColor = rgb(0.12, 0.25, 0.55);
 
+  // Cache WinAnsi width tables per fontSize (at most 3 sizes: 7, 8, 9)
+  const regularTableCache = new Map<number, Float32Array>();
+  const boldTableCache = new Map<number, Float32Array>();
+  const getWidthTables = (size: number) => {
+    let reg = regularTableCache.get(size);
+    let bold = boldTableCache.get(size);
+    if (!reg) {
+      reg = buildWinAnsiWidthTable(font, size);
+      regularTableCache.set(size, reg);
+    }
+    if (!bold) {
+      bold = buildWinAnsiWidthTable(boldFont, size);
+      boldTableCache.set(size, bold);
+    }
+    return { reg, bold };
+  };
+
   const totalRows = Math.max(
     1,
     sheets.reduce((sum, s) => sum + s.rows.length, 0),
@@ -187,7 +279,70 @@ export async function renderTablesToPdfBytes(
   let page: PDFPage | null = null;
   let cursorY = pageHeight - MARGIN_Y;
 
+  // Track page-level gridline coordinates so borders are drawn in a single
+  // batched PDF stroke path per page instead of rows*cols drawRectangle calls.
+  let activeColWidths: number[] = [];
+  let gridTopY: number | null = null;
+  let gridRowBottomYs: number[] = [];
+  let gridHeaderBottomY: number | null = null;
+
+  const flushPageGridlines = () => {
+    if (
+      !showGridlines ||
+      !page ||
+      gridTopY === null ||
+      gridRowBottomYs.length === 0 ||
+      activeColWidths.length === 0
+    ) {
+      gridTopY = null;
+      gridRowBottomYs = [];
+      gridHeaderBottomY = null;
+      return;
+    }
+
+    const bottomY = gridRowBottomYs[gridRowBottomYs.length - 1];
+    const rightX = MARGIN_X + printableWidth;
+    const ops: PDFOperator[] = [
+      pushGraphicsState(),
+      setStrokingColor(borderColor),
+      setLineWidth(0.45),
+      // Top horizontal border
+      moveTo(MARGIN_X, gridTopY),
+      lineTo(rightX, gridTopY),
+    ];
+
+    for (let i = 0; i < gridRowBottomYs.length; i++) {
+      const y = gridRowBottomYs[i];
+      ops.push(moveTo(MARGIN_X, y), lineTo(rightX, y));
+    }
+
+    let x = MARGIN_X;
+    ops.push(moveTo(x, gridTopY), lineTo(x, bottomY));
+    for (let c = 0; c < activeColWidths.length; c++) {
+      x += activeColWidths[c];
+      ops.push(moveTo(x, gridTopY), lineTo(x, bottomY));
+    }
+    ops.push(stroke());
+
+    if (gridHeaderBottomY !== null) {
+      ops.push(
+        setLineWidth(0.8),
+        moveTo(MARGIN_X, gridHeaderBottomY),
+        lineTo(rightX, gridHeaderBottomY),
+        stroke(),
+      );
+    }
+
+    ops.push(popGraphicsState());
+    page.pushOperators(...ops);
+
+    gridTopY = null;
+    gridRowBottomYs = [];
+    gridHeaderBottomY = null;
+  };
+
   const startNewPage = () => {
+    flushPageGridlines();
     page = pdfDoc.addPage([pageWidth, pageHeight]);
     cursorY = pageHeight - MARGIN_Y;
     return page;
@@ -204,13 +359,14 @@ export async function renderTablesToPdfBytes(
     const colCount = sheet.rows.reduce((max, r) => Math.max(max, r.length), 0);
     const fontSize = colCount > 12 ? 7 : colCount > 8 ? 8 : 9;
     const lineHeight = fontSize * 1.3;
+    const { reg: regularWidths, bold: boldWidths } = getWidthTables(fontSize);
     const colWidths = computeColumnWidths(
       sheet.rows,
-      font,
-      boldFont,
-      fontSize,
+      regularWidths,
+      boldWidths,
       printableWidth,
     );
+    activeColWidths = colWidths;
 
     if (showSheetTitles && sheet.title) {
       const titleFontSize = 12;
@@ -225,28 +381,45 @@ export async function renderTablesToPdfBytes(
       cursorY -= titleFontSize + 12;
     }
 
-    const drawRow = (
+    const innerWidths = colWidths.map((w) => Math.max(10, w - CELL_PAD_X * 2));
+
+    const measureRow = (
       rowCells: readonly string[],
+      isHeader: boolean,
+    ): MeasuredRow => {
+      const table = isHeader ? boldWidths : regularWidths;
+      const cellLines = new Array<string[]>(colWidths.length);
+      let maxLines = 1;
+      for (let c = 0; c < colWidths.length; c++) {
+        const lines = wrapCellText(rowCells[c] ?? '', table, innerWidths[c]);
+        cellLines[c] = lines;
+        if (lines.length > maxLines) maxLines = lines.length;
+      }
+      return {
+        cellLines,
+        rowHeight: maxLines * lineHeight + CELL_PAD_Y * 2,
+      };
+    };
+
+    const drawMeasuredRow = (
+      measured: MeasuredRow,
       isHeader: boolean,
       isStriped: boolean,
     ): boolean => {
-      const cellLines = colWidths.map((width, colIdx) => {
-        const innerW = Math.max(10, width - CELL_PAD_X * 2);
-        return wrapCellText(
-          rowCells[colIdx] ?? '',
-          isHeader ? boldFont : font,
-          fontSize,
-          innerW,
-        );
-      });
-      const maxLines = Math.max(1, ...cellLines.map((l) => l.length));
-      const rowHeight = maxLines * lineHeight + CELL_PAD_Y * 2;
-
+      const { cellLines, rowHeight } = measured;
       if (cursorY - rowHeight < MARGIN_Y) {
         return false;
       }
 
       const rowBottomY = cursorY - rowHeight;
+
+      if (gridTopY === null) {
+        gridTopY = cursorY;
+      }
+      gridRowBottomYs.push(rowBottomY);
+      if (isHeader) {
+        gridHeaderBottomY = rowBottomY;
+      }
 
       if (isHeader) {
         page!.drawRectangle({
@@ -266,12 +439,10 @@ export async function renderTablesToPdfBytes(
         });
       }
 
+      const cellFont = isHeader ? boldFont : font;
       let x = MARGIN_X;
       for (let c = 0; c < colWidths.length; c++) {
-        const w = colWidths[c];
         const lines = cellLines[c];
-        const cellFont = isHeader ? boldFont : font;
-
         for (let l = 0; l < lines.length; l++) {
           const line = lines[l];
           if (line) {
@@ -284,36 +455,29 @@ export async function renderTablesToPdfBytes(
             });
           }
         }
-
-        if (showGridlines) {
-          page!.drawRectangle({
-            x,
-            y: rowBottomY,
-            width: w,
-            height: rowHeight,
-            borderColor,
-            borderWidth: isHeader ? 0.8 : 0.45,
-          });
-        }
-        x += w;
+        x += colWidths[c];
       }
 
       cursorY = rowBottomY;
       return true;
     };
 
+    // Measure header row ONCE per sheet and reuse across all page breaks
     const headerRow = sheet.rows[0] ?? [];
-    drawRow(headerRow, true, false);
+    const measuredHeader = measureRow(headerRow, true);
+    drawMeasuredRow(measuredHeader, true, false);
     processedRows++;
 
     for (let r = 1; r < sheet.rows.length; r++) {
       throwIfAborted(signal);
       const row = sheet.rows[r];
-      const drawn = drawRow(row, false, r % 2 === 0);
+      const isStriped = r % 2 === 0;
+      const measured = measureRow(row, false);
+      const drawn = drawMeasuredRow(measured, false, isStriped);
       if (!drawn) {
         startNewPage();
-        drawRow(headerRow, true, false);
-        drawRow(row, false, r % 2 === 0);
+        drawMeasuredRow(measuredHeader, true, false);
+        drawMeasuredRow(measured, false, isStriped);
       }
 
       processedRows++;
@@ -327,6 +491,8 @@ export async function renderTablesToPdfBytes(
         await yieldIfNeeded();
       }
     }
+
+    flushPageGridlines();
   }
 
   onProgress?.({

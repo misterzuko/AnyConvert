@@ -167,16 +167,70 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
       pageSize: 'a4',
     });
     expect(getImageDataSpy).toHaveBeenCalledTimes(1);
-    expect(putImageDataSpy).toHaveBeenCalledTimes(1);
-    // B&W scanner encodes as lossless PNG so scanned text stays crisp
-    expect(encodedMimes).toEqual(['image/png']);
+    // B&W scanner embeds 1-channel DeviceGray directly via FlateDecode (skipping putImageData + PNG encode)
+    expect(putImageDataSpy).not.toHaveBeenCalled();
+    expect(encodedMimes).toEqual([]);
 
-    const scanPdf = await PDFDocument.load(
+    const scanPdfBytes = new Uint8Array(
       await readBlobAsArrayBuffer(scanRes.artifacts[0].blob),
     );
+    const scanPdfAscii = new TextDecoder('latin1').decode(scanPdfBytes);
+    expect(scanPdfAscii).toContain('/DeviceGray');
+    expect(scanPdfAscii).toContain('/FlateDecode');
+
+    const scanPdf = await PDFDocument.load(scanPdfBytes);
     const a4Landscape = scanPdf.getPage(0).getSize();
     expect(a4Landscape.width).toBeCloseTo(841.89, 1);
     expect(a4Landscape.height).toBeCloseTo(595.28, 1);
+  });
+
+  it('directly embeds valid upright JPEGs without canvas decode/re-encode and falls back when EXIF rotated', async () => {
+    const validJpgFile = new File([TINY_JPEG_BYTES], 'photo.jpg', {
+      type: 'image/jpeg',
+    });
+
+    const directRes = await jpgToPdfModule.convert(validJpgFile, {
+      colorMode: 'normal',
+      pageSize: 'auto',
+    });
+    expect(directRes.pageCount).toBe(1);
+    expect(globalThis.createImageBitmap).not.toHaveBeenCalled();
+    expect(encodedMimes).toEqual([]);
+
+    const directPdf = await PDFDocument.load(
+      await readBlobAsArrayBuffer(directRes.artifacts[0].blob),
+    );
+    expect(directPdf.getPageCount()).toBe(1);
+
+    // Inject an EXIF APP1 segment with Orientation = 6 (90° CW) after SOI (0xFF 0xD8)
+    const exifSegment = Uint8Array.from([
+      0xff, 0xe1, 0x00, 0x22, // APP1 marker + length (34 bytes)
+      0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // "Exif\0\0"
+      0x49, 0x49, 0x2a, 0x00, // Little-endian TIFF + magic 42
+      0x08, 0x00, 0x00, 0x00, // IFD0 offset = 8
+      0x01, 0x00, // 1 entry
+      0x12, 0x01, // Tag 0x0112 (Orientation)
+      0x03, 0x00, // Type SHORT
+      0x01, 0x00, 0x00, 0x00, // Count 1
+      0x06, 0x00, 0x00, 0x00, // Value = 6 (rotated)
+      0x00, 0x00, 0x00, 0x00, // Next IFD = 0
+    ]);
+    const rotatedBytes = new Uint8Array(
+      TINY_JPEG_BYTES.length + exifSegment.length,
+    );
+    rotatedBytes.set(TINY_JPEG_BYTES.subarray(0, 2), 0);
+    rotatedBytes.set(exifSegment, 2);
+    rotatedBytes.set(TINY_JPEG_BYTES.subarray(2), 2 + exifSegment.length);
+
+    const rotatedFile = new File([rotatedBytes], 'rotated.jpg', {
+      type: 'image/jpeg',
+    });
+    await jpgToPdfModule.convert(rotatedFile, {
+      colorMode: 'normal',
+      pageSize: 'auto',
+    });
+    expect(globalThis.createImageBitmap).toHaveBeenCalledTimes(1);
+    expect(encodedMimes).toEqual(['image/jpeg']);
   });
 
   it('converts PNG to PDF and respects portrait A4 / Letter and input validation', async () => {
@@ -190,11 +244,18 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
       pageSize: 'letter',
     });
     expect(res.artifacts[0].fileName).toBe('scan-note.pdf');
-    expect(encodedMimes).toEqual(['image/png']);
+    // PNG normal embeds opaque DeviceRGB directly via FlateDecode without canvas.toBlob PNG round-trip
+    expect(encodedMimes).toEqual([]);
+    expect(getImageDataSpy).toHaveBeenCalledTimes(1);
 
-    const pdf = await PDFDocument.load(
+    const pdfBytes = new Uint8Array(
       await readBlobAsArrayBuffer(res.artifacts[0].blob),
     );
+    const pdfAscii = new TextDecoder('latin1').decode(pdfBytes);
+    expect(pdfAscii).toContain('/DeviceRGB');
+    expect(pdfAscii).toContain('/FlateDecode');
+
+    const pdf = await PDFDocument.load(pdfBytes);
     const pageSize = pdf.getPage(0).getSize();
     expect(pageSize.width).toBeCloseTo(612, 1);
     expect(pageSize.height).toBeCloseTo(792, 1);
@@ -246,7 +307,7 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
 
     expect(screen.getByText('ktp.pdf')).toBeTruthy();
     expect(getImageDataSpy).toHaveBeenCalledTimes(1);
-    expect(putImageDataSpy).toHaveBeenCalledTimes(1);
+    expect(putImageDataSpy).not.toHaveBeenCalled();
   });
 
   it('merges multiple JPG/PNG images into a single multi-page PDF with per-page scanner filter', async () => {
@@ -280,7 +341,7 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     expect(res.artifacts).toHaveLength(1);
     expect(res.artifacts[0].fileName).toBe('hal1.pdf');
     expect(getImageDataSpy).toHaveBeenCalledTimes(3);
-    expect(putImageDataSpy).toHaveBeenCalledTimes(3);
+    expect(putImageDataSpy).not.toHaveBeenCalled();
 
     const pdf = await PDFDocument.load(
       await readBlobAsArrayBuffer(res.artifacts[0].blob),
@@ -360,7 +421,8 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     expect(singleRes.pageCount).toBe(1);
     expect(singleRes.artifacts[0].fileName).toBe('photo.pdf');
     expect(singleRes.artifacts[0].mimeType).toBe('application/pdf');
-    expect(encodedMimes).toEqual(['image/png']);
+    // Opaque AVIF normal mode encodes as high-quality JPEG for fast /DCTDecode embedding
+    expect(encodedMimes).toEqual(['image/jpeg']);
 
     const wrongFile = new File(['jpg-data'], 'photo.jpg', { type: 'image/jpeg' });
     await expect(avifToPdfModule.convert(wrongFile)).rejects.toBeInstanceOf(
@@ -378,7 +440,7 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     expect(multiRes.pageCount).toBe(2);
     expect(multiRes.artifacts[0].fileName).toBe('slide1.pdf');
     expect(getImageDataSpy).toHaveBeenCalledTimes(2);
-    expect(putImageDataSpy).toHaveBeenCalledTimes(2);
+    expect(putImageDataSpy).not.toHaveBeenCalled();
 
     const AvifToPdfView = avifToPdfModule.View;
     render(

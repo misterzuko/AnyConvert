@@ -18,7 +18,7 @@ This project is currently in **active development**. Several converters are alre
 | Category | Available Now | Coming Soon |
 | :--- | :--- | :--- |
 | **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `XLSX -> CSV / PDF`, `PPTX -> PDF / JPG / PNG`, `MD <-> TXT`, `TXT -> PDF / DOCS`, `CSV -> XLSX / PDF` | - |
-| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `JPG / PNG -> PDF`, `SVG -> PNG / JPG / WEBP` | - |
+| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `JPG / PNG <-> AVIF`, `JPG / PNG / AVIF -> PDF`, `AVIF -> WEBP`, `SVG -> PNG / JPG / WEBP` | - |
 | **Audio & Video** | `MP3 -> MP4 / WAV`, `MP4 -> MP3 / WEBP`, `WAV -> MP3` | - |
 | **Archives** | `ZIP <-> TAR`, `RAR -> ZIP / TAR` | `ZIP -> RAR`, `TAR -> RAR` |
 
