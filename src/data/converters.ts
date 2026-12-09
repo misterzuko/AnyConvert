@@ -1,3 +1,5 @@
+import avifLogoAvif from '../img/optimized/logo_ext/avif-Clay.avif';
+import avifLogo from '../img/optimized/logo_ext/avif-Clay.webp';
 import csvLogoAvif from '../img/optimized/logo_ext/csv-Clay.avif';
 import csvLogo from '../img/optimized/logo_ext/csv-Clay.webp';
 import docxLogoAvif from '../img/optimized/logo_ext/docx-Clay.avif';
@@ -115,6 +117,14 @@ export const EXTENSION_ASSETS: Record<FileFormat, ExtensionAsset> = {
     bg: 'var(--ext-webp-bg)',
     border: 'var(--ext-webp-border)',
   },
+  avif: {
+    src: avifLogo,
+    avifSrc: avifLogoAvif,
+    label: 'AVIF',
+    fg: 'var(--ext-avif-fg)',
+    bg: 'var(--ext-avif-bg)',
+    border: 'var(--ext-avif-border)',
+  },
   txt: {
     src: txtLogo,
     avifSrc: txtLogoAvif,
@@ -210,6 +220,7 @@ export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
   'jpg',
   'png',
   'webp',
+  'avif',
   'md',
   'txt',
   'csv',
@@ -443,6 +454,46 @@ export const CONVERTERS: readonly ConverterItem[] = [
     status: 'available',
     searchKeywords: ['jpeg', 'image'],
     engineModule: 'module/image/webp_to_jpg',
+  },
+  {
+    id: 'avif-to-pdf',
+    category: 'avif',
+    sourceFormat: 'avif',
+    targetFormat: 'pdf',
+    label: 'AVIF to PDF',
+    status: 'available',
+    searchKeywords: ['image', 'document', 'scan', 'scanner'],
+    engineModule: 'module/image/avif_to_pdf',
+  },
+  {
+    id: 'avif-to-jpg',
+    category: 'avif',
+    sourceFormat: 'avif',
+    targetFormat: 'jpg',
+    label: 'AVIF to JPG',
+    status: 'available',
+    searchKeywords: ['jpeg', 'image'],
+    engineModule: 'module/image/avif_to_jpg',
+  },
+  {
+    id: 'avif-to-png',
+    category: 'avif',
+    sourceFormat: 'avif',
+    targetFormat: 'png',
+    label: 'AVIF to PNG',
+    status: 'available',
+    searchKeywords: ['image'],
+    engineModule: 'module/image/avif_to_png',
+  },
+  {
+    id: 'avif-to-webp',
+    category: 'avif',
+    sourceFormat: 'avif',
+    targetFormat: 'webp',
+    label: 'AVIF to WEBP',
+    status: 'available',
+    searchKeywords: ['image', 'webp'],
+    engineModule: 'module/image/avif_to_webp',
   },
   {
     id: 'md-to-txt',

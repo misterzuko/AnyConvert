@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider } from '../../i18n/useI18n';
 import { readBlobAsArrayBuffer } from '../shared/fileReaderUtils';
 import { ConverterError } from '../types';
-import { jpgToPdfModule, pngToPdfModule } from './index';
+import { avifToPdfModule, jpgToPdfModule, pngToPdfModule } from './index';
 import { convertImagesToPdf } from './shared/imageToPdf';
 import { applyBwScannerFilter } from './shared/scannerFilter';
 
@@ -333,5 +333,57 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     // Output filename comes from first remaining file (b.pdf) with 2 pages
     expect(screen.getByText('b.pdf')).toBeTruthy();
     expect(screen.getByText(/2 halaman/)).toBeTruthy();
+  });
+
+  it('converts single and multiple AVIF images into PDF with normal and bw-scanner modes and UI', async () => {
+    const avifFile = new File(['avif-data'], 'photo.avif', {
+      type: 'image/avif',
+    });
+
+    const singleRes = await avifToPdfModule.convert(avifFile, {
+      colorMode: 'normal',
+      pageSize: 'a4',
+    });
+    expect(singleRes.pageCount).toBe(1);
+    expect(singleRes.artifacts[0].fileName).toBe('photo.pdf');
+    expect(singleRes.artifacts[0].mimeType).toBe('application/pdf');
+    expect(encodedMimes).toEqual(['image/png']);
+
+    const wrongFile = new File(['jpg-data'], 'photo.jpg', { type: 'image/jpeg' });
+    await expect(avifToPdfModule.convert(wrongFile)).rejects.toBeInstanceOf(
+      ConverterError,
+    );
+
+    const multiRes = await convertImagesToPdf(
+      [
+        new File(['a1'], 'slide1.avif', { type: 'image/avif' }),
+        new File(['a2'], 'slide2.avif', { type: 'image/avif' }),
+      ],
+      'avif',
+      { colorMode: 'bw-scanner', pageSize: 'letter' },
+    );
+    expect(multiRes.pageCount).toBe(2);
+    expect(multiRes.artifacts[0].fileName).toBe('slide1.pdf');
+    expect(getImageDataSpy).toHaveBeenCalledTimes(2);
+    expect(putImageDataSpy).toHaveBeenCalledTimes(2);
+
+    const AvifToPdfView = avifToPdfModule.View;
+    render(
+      <I18nProvider initialLocale="id">
+        <AvifToPdfView />
+      </I18nProvider>,
+    );
+
+    const input = screen.getByTestId('converter-file-input') as HTMLInputElement;
+    expect(input.accept).toBe('.avif,image/avif');
+    expect(input.multiple).toBe(true);
+
+    fireEvent.change(input, { target: { files: [avifFile] } });
+    fireEvent.click(screen.getByTestId('convert-action-button'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('converter-result')).toBeTruthy();
+    });
+    expect(screen.getByText('photo.pdf')).toBeTruthy();
   });
 });

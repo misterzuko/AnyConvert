@@ -7,6 +7,7 @@ import {
   getRasterFormatMeta,
   isLikelyRasterFile,
   type RasterFormat,
+  type RasterSourceFormat,
 } from './imageConverter';
 
 const BG_PRESETS = [
@@ -16,13 +17,13 @@ const BG_PRESETS = [
 ] as const;
 
 export function createRasterImageView(
-  sourceFormat: RasterFormat,
+  sourceFormat: RasterSourceFormat,
   targetFormat: RasterFormat,
 ) {
   const sourceMeta = getRasterFormatMeta(sourceFormat);
   const supportsQuality = targetFormat === 'jpg' || targetFormat === 'webp';
   const supportsBackground =
-    targetFormat === 'jpg' && (sourceFormat === 'png' || sourceFormat === 'webp');
+    targetFormat === 'jpg' && sourceFormat !== 'jpg';
 
   return function RasterImageView(_props: ConverterModuleViewProps) {
     const { t } = useI18n();

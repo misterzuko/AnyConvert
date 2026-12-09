@@ -12,7 +12,7 @@ import {
 } from './imageToPdf';
 
 /**
- * Factory creating the modal view for JPG-to-PDF and PNG-to-PDF converters.
+ * Factory creating the modal view for JPG/PNG/AVIF-to-PDF converters.
  */
 export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
   const sourceMeta = getRasterFormatMeta(sourceFormat);

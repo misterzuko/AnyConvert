@@ -28,6 +28,7 @@ export const id: TranslationDictionary = {
     jpg: 'JPG',
     png: 'PNG',
     webp: 'WEBP',
+    avif: 'AVIF',
     md: 'MD',
     txt: 'TXT',
     csv: 'CSV',

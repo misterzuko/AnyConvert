@@ -10,6 +10,10 @@ import { csvToXlsxModule } from './csv/to_xlsx';
 import { docxToMdModule } from './docx/to_md';
 import { docxToPdfModule } from './docx/to_pdf';
 import {
+  avifToJpgModule,
+  avifToPdfModule,
+  avifToPngModule,
+  avifToWebpModule,
   jpgToPdfModule,
   jpgToPngModule,
   jpgToWebpModule,
@@ -61,6 +65,10 @@ const MODULE_REGISTRY: Partial<Record<ConverterToolId, ConverterModule<any>>> = 
   'png-to-webp': pngToWebpModule,
   'webp-to-jpg': webpToJpgModule,
   'webp-to-png': webpToPngModule,
+  'avif-to-pdf': avifToPdfModule,
+  'avif-to-jpg': avifToJpgModule,
+  'avif-to-png': avifToPngModule,
+  'avif-to-webp': avifToWebpModule,
   'md-to-txt': mdToTxtModule,
   'txt-to-md': txtToMdModule,
   'txt-to-pdf': txtToPdfModule,

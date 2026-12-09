@@ -19,7 +19,7 @@ import {
 } from './imageConverter';
 import { applyBwScannerFilter } from './scannerFilter';
 
-export type ImageToPdfSourceFormat = 'jpg' | 'png';
+export type ImageToPdfSourceFormat = 'jpg' | 'png' | 'avif';
 export type ImagePdfColorMode = 'normal' | 'bw-scanner';
 export type ImagePdfPageSize = 'auto' | 'a4' | 'letter';
 
@@ -143,7 +143,10 @@ async function renderImagePageBytes(
 
     throwIfAborted(signal);
 
-    const embedAsPng = colorMode === 'bw-scanner' || sourceFormat === 'png';
+    const embedAsPng =
+      colorMode === 'bw-scanner' ||
+      sourceFormat === 'png' ||
+      sourceFormat === 'avif';
     const encodeMime = embedAsPng ? 'image/png' : 'image/jpeg';
     const encodeQuality = embedAsPng ? undefined : 0.92;
     const encodedBlob = await canvasToBlob(canvas, encodeMime, encodeQuality);

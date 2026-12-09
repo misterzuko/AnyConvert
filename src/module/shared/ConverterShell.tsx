@@ -127,7 +127,10 @@ export function ConverterShell({
       return map;
     }
     for (const item of selectedItems) {
-      if (item.file.type.startsWith('image/')) {
+      if (
+        item.file.type.startsWith('image/') ||
+        /\.(avif|webp|png|jpe?g|gif|svg)$/i.test(item.file.name)
+      ) {
         map.set(item.id, URL.createObjectURL(item.file));
       }
     }
@@ -144,7 +147,9 @@ export function ConverterShell({
   }, [filePreviewUrls]);
 
   const previewUrls = useMemo(() => {
-    if (!result) return new Map<string, string>();
+    if (!result || typeof URL.createObjectURL !== 'function') {
+      return new Map<string, string>();
+    }
     const map = new Map<string, string>();
     for (const artifact of result.artifacts) {
       if (

@@ -5,6 +5,7 @@ import {
   getRasterFormatMeta,
   type RasterConversionOptions,
   type RasterFormat,
+  type RasterSourceFormat,
 } from './shared/imageConverter';
 import {
   convertImageToPdf,
@@ -16,7 +17,7 @@ import { createRasterImageView } from './shared/RasterImageView';
 
 function createRasterModule(
   id: ConverterToolId,
-  sourceFormat: RasterFormat,
+  sourceFormat: RasterSourceFormat,
   targetFormat: RasterFormat,
 ): ConverterModule<RasterConversionOptions> {
   const sourceMeta = getRasterFormatMeta(sourceFormat);
@@ -64,3 +65,7 @@ export const pngToJpgModule = createRasterModule('png-to-jpg', 'png', 'jpg');
 export const pngToWebpModule = createRasterModule('png-to-webp', 'png', 'webp');
 export const webpToJpgModule = createRasterModule('webp-to-jpg', 'webp', 'jpg');
 export const webpToPngModule = createRasterModule('webp-to-png', 'webp', 'png');
+export const avifToPdfModule = createImageToPdfModule('avif-to-pdf', 'avif');
+export const avifToJpgModule = createRasterModule('avif-to-jpg', 'avif', 'jpg');
+export const avifToPngModule = createRasterModule('avif-to-png', 'avif', 'png');
+export const avifToWebpModule = createRasterModule('avif-to-webp', 'avif', 'webp');

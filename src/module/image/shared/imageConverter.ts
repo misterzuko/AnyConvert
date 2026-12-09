@@ -8,6 +8,7 @@ import {
 } from '../../types';
 
 export type RasterFormat = 'jpg' | 'png' | 'webp';
+export type RasterSourceFormat = RasterFormat | 'avif';
 
 export interface RasterConversionOptions {
   /** Compression quality between 0.1 and 1 (used for JPG and WEBP). */
@@ -17,7 +18,7 @@ export interface RasterConversionOptions {
 }
 
 const FORMAT_META: Record<
-  RasterFormat,
+  RasterSourceFormat,
   {
     mime: string;
     ext: string;
@@ -51,13 +52,24 @@ const FORMAT_META: Record<
     validMimes: ['image/webp'],
     validExts: ['.webp'],
   },
+  avif: {
+    mime: 'image/avif',
+    ext: 'avif',
+    accept: '.avif,image/avif',
+    extensionsHint: '.avif',
+    validMimes: ['image/avif'],
+    validExts: ['.avif'],
+  },
 };
 
-export function getRasterFormatMeta(format: RasterFormat) {
+export function getRasterFormatMeta(format: RasterSourceFormat) {
   return FORMAT_META[format];
 }
 
-export function isLikelyRasterFile(file: File, format: RasterFormat): boolean {
+export function isLikelyRasterFile(
+  file: File,
+  format: RasterSourceFormat,
+): boolean {
   const meta = FORMAT_META[format];
   const lowerName = file.name.toLowerCase();
   const hasExt = meta.validExts.some((ext) => lowerName.endsWith(ext));
@@ -165,7 +177,7 @@ export async function decodeRasterSource(
 
 export async function convertRasterImage(
   file: File,
-  sourceFormat: RasterFormat,
+  sourceFormat: RasterSourceFormat,
   targetFormat: RasterFormat,
   options: RasterConversionOptions = {},
   onProgress?: ProgressCallback,
