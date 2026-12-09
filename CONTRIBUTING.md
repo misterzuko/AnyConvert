@@ -122,15 +122,8 @@ Want to fix a bug, add a converter, or improve the docs? Follow the setup and Pu
 To keep AnyConvert aligned with its core goals, please follow these basic rules:
 
 - **100% Client-Side & Privacy-First**: All file processing must happen locally in the browser. Do not add file uploads, telemetry/analytics, or external runtime requests (e.g., external fonts, CDN icons, or third-party scripts).
-- **Bilingual Support**: Any new user-facing text must be added to both English and Indonesian dictionaries (`src/i18n/en.ts` and `src/i18n/id.ts`).
+- **Bilingual Support**: Any new "User Interface" text must be added to some dictionaries, including the new dictionaries (`src/i18n/en.ts` and `src/i18n/id.ts`).
 - **Modular Structure**: New converters should follow the existing registry and module pattern (`src/data/converters.ts` and `src/module/`).
-
-For deeper technical details, see the project documentation in [`docs/`](./docs/README.md):
-
-- [Architecture](./docs/ARCHITECTURE.md)
-- [Adding Converters & i18n](./docs/ADDING_CONVERTERS_AND_I18N.md)
-- [Frontend Design](./docs/FRONTEND_DESIGN.md)
-- [Development & Testing](./docs/DEVELOPMENT_AND_TESTING.md)
 
 ---
 
