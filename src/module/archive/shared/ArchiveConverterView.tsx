@@ -4,6 +4,7 @@ import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import {
   type ArchiveFormat,
+  convertMultipleArchives,
   convertRarToTar,
   convertRarToZip,
   convertTarToZip,
@@ -16,7 +17,7 @@ import {
 
 export function createArchiveConverterView(
   sourceFormat: ArchiveFormat,
-  targetFormat: ArchiveFormat,
+  targetFormat: Exclude<ArchiveFormat, 'rar'>,
 ) {
   const sourceMeta = getArchiveFormatMeta(sourceFormat);
 
@@ -38,6 +39,8 @@ export function createArchiveConverterView(
         accept={sourceMeta.accept}
         extensionsHint={sourceMeta.extensionsHint}
         validateFile={validateFile}
+        multiple
+        mergeable
         onConvert={(file, onProgress, signal) => {
           if (sourceFormat === 'zip' && targetFormat === 'tar') {
             return convertZipToTar(file, {}, onProgress, signal);
@@ -50,6 +53,16 @@ export function createArchiveConverterView(
           }
           return convertRarToTar(file, { password }, onProgress, signal);
         }}
+        onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+          convertMultipleArchives(
+            files,
+            sourceFormat,
+            targetFormat,
+            { password, merge: mergeOpts?.merge ?? true },
+            onProgress,
+            signal,
+          )
+        }
         renderOptions={
           sourceFormat === 'rar'
             ? (disabled) => (

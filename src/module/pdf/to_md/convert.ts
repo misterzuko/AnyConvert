@@ -1,3 +1,4 @@
+import { convertFilesToTextWithMerge } from '../../shared/batchUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { throwIfAborted, yieldToMain } from '../../shared/yieldToMain';
 import type { ConversionResult, ProgressCallback } from '../../types';
@@ -13,6 +14,11 @@ import {
 export interface PdfToMdOptions {
   /** Insert horizontal rule & page comment between pages on multi-page PDFs (default true). */
   includePageDividers?: boolean;
+}
+
+export interface PdfToMdBatchOptions extends PdfToMdOptions {
+  /** Merge all PDFs into a single Markdown file (default true). */
+  merge?: boolean;
 }
 
 const MARKDOWN_MIME = 'text/markdown;charset=utf-8';
@@ -158,4 +164,25 @@ export async function convertPdfToMd(
   } finally {
     await destroy();
   }
+}
+
+export async function convertPdfsToMd(
+  files: readonly File[],
+  options: PdfToMdBatchOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  const merge = options.merge ?? true;
+  const separator =
+    options.includePageDividers === false ? '\n\n' : '\n\n---\n\n';
+  return convertFilesToTextWithMerge(
+    files,
+    'md',
+    MARKDOWN_MIME,
+    merge,
+    separator,
+    (file, prog, sig) => convertPdfToMd(file, options, prog, sig),
+    onProgress,
+    signal,
+  );
 }

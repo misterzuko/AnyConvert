@@ -4,17 +4,12 @@ import {
   AlertCircle,
   Check,
   CheckCircle2,
-  ChevronDown,
-  ChevronUp,
   Copy,
   Download,
   FileArchive,
   Loader2,
-  Plus,
   RefreshCw,
-  Trash2,
   Upload,
-  X,
 } from 'lucide-preact';
 import { EXTENSION_ASSETS } from '../../data/converters';
 import type { FileFormat } from '../../i18n/types';
@@ -31,6 +26,8 @@ import {
   type ProgressCallback,
 } from '../types';
 import { ConversionProgressPanel } from './ConversionProgressPanel';
+import { MergeOutputToggle } from './MergeOutputToggle';
+import { SelectedFilesPanel, type SelectedFileItem } from './SelectedFilesPanel';
 import { useConversionLifecycle } from './useConversionLifecycle';
 import { yieldToMain } from './yieldToMain';
 
@@ -46,19 +43,16 @@ export interface ConverterShellProps {
     signal?: AbortSignal,
   ) => Promise<ConversionResult>;
   multiple?: boolean;
+  mergeable?: boolean;
   onConvertMultiple?: (
     files: File[],
     onProgress: ProgressCallback,
     signal?: AbortSignal,
+    options?: { merge: boolean },
   ) => Promise<ConversionResult>;
   renderOptions?: (disabled: boolean) => ComponentChildren;
   showPageCountBadge?: boolean;
   copyLabel?: string;
-}
-
-interface SelectedFileItem {
-  id: string;
-  file: File;
 }
 
 type ErrorState =
@@ -86,6 +80,7 @@ export function ConverterShell({
   validateFile,
   onConvert,
   multiple = false,
+  mergeable = false,
   onConvertMultiple,
   renderOptions,
   showPageCountBadge = false,
@@ -97,13 +92,13 @@ export function ConverterShell({
   const itemSeqRef = useRef(0);
 
   const [selectedItems, setSelectedItems] = useState<SelectedFileItem[]>([]);
+  const [mergeOutput, setMergeOutput] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
   const [result, setResult] = useState<ConversionResult | null>(null);
   const [errorState, setErrorState] = useState<ErrorState>(null);
   const [copied, setCopied] = useState(false);
 
-  const selectedFile = selectedItems[0]?.file ?? null;
   const hasFiles = selectedItems.length > 0;
 
   const {
@@ -298,6 +293,7 @@ export function ConverterShell({
                 selectedItems.map((item) => item.file),
                 reportProgress,
                 signal,
+                { merge: mergeOutput },
               )
             : await onConvert!(selectedItems[0].file, reportProgress, signal);
         if (signal.aborted) return;
@@ -480,195 +476,40 @@ export function ConverterShell({
             </button>
           </div>
         </div>
-      ) : multiple ? (
-        <div
-          data-testid="selected-files-list"
+      ) : (
+        <SelectedFilesPanel
+          items={selectedItems}
+          sourceAsset={sourceAsset}
+          multiple={multiple}
+          isConverting={isConverting}
+          isDragging={isDragging}
+          filePreviewUrls={filePreviewUrls}
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className={`clay-recessed space-y-2.5 p-3.5 transition-colors ${
-            isDragging ? 'ring-2 ring-blue-500/60' : ''
-          }`}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-bold text-slate-700">
-              {(selectedItems.length === 1
-                ? t.converter.fileSelectedSingle
-                : t.converter.filesSelectedCount.replace(
-                    '{count}',
-                    String(selectedItems.length),
-                  )) +
-                ` · ${formatFileSize(
-                  selectedItems.reduce((sum, item) => sum + item.file.size, 0),
-                )}`}
-            </span>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={isConverting}
-                onClick={handleAddMoreFiles}
-                data-testid="add-files-button"
-                className="clay-pill clay-focus inline-flex cursor-pointer items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>{t.converter.addMoreFiles}</span>
-              </button>
-              <button
-                type="button"
-                disabled={isConverting}
-                onClick={handleReset}
-                aria-label={t.converter.clearAllFiles}
-                className="clay-pill clay-focus inline-flex cursor-pointer items-center justify-center p-1.5 text-slate-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-              </button>
-            </div>
-          </div>
-
-          <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
-            {selectedItems.map((item, idx) => {
-              const thumbUrl = filePreviewUrls.get(item.id) ?? sourceAsset.src;
-              const isThumb = filePreviewUrls.has(item.id);
-              return (
-                <li
-                  key={item.id}
-                  data-testid="selected-file-item"
-                  className="clay-tile flex items-center justify-between gap-2.5 px-3 py-2"
-                >
-                  <div className="flex min-w-0 items-center gap-2.5">
-                    <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-slate-200/80 text-[11px] font-bold text-slate-700">
-                      {idx + 1}
-                    </span>
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-slate-100">
-                      <img
-                        src={thumbUrl}
-                        alt=""
-                        aria-hidden="true"
-                        className={
-                          isThumb
-                            ? 'h-full w-full object-cover'
-                            : 'h-6 w-6 object-contain'
-                        }
-                        decoding="async"
-                      />
-                    </span>
-                    <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-slate-900">
-                        {item.file.name}
-                      </p>
-                      <p className="text-[11px] text-slate-500">
-                        {formatFileSize(item.file.size)}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="flex shrink-0 items-center gap-1">
-                    {selectedItems.length > 1 ? (
-                      <>
-                        <button
-                          type="button"
-                          disabled={isConverting || idx === 0}
-                          onClick={() => handleMoveItem(idx, -1)}
-                          aria-label={t.converter.moveUpAriaLabel.replace(
-                            '{index}',
-                            String(idx + 1),
-                          )}
-                          className="clay-pill clay-focus inline-flex h-7 w-7 cursor-pointer items-center justify-center text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={
-                            isConverting || idx === selectedItems.length - 1
-                          }
-                          onClick={() => handleMoveItem(idx, 1)}
-                          aria-label={t.converter.moveDownAriaLabel.replace(
-                            '{index}',
-                            String(idx + 1),
-                          )}
-                          className="clay-pill clay-focus inline-flex h-7 w-7 cursor-pointer items-center justify-center text-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
-                        >
-                          <ChevronDown
-                            className="h-3.5 w-3.5"
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </>
-                    ) : null}
-                    <button
-                      type="button"
-                      disabled={isConverting}
-                      onClick={() => handleRemoveItem(item.id)}
-                      aria-label={t.converter.removeFileAriaLabel.replace(
-                        '{name}',
-                        item.file.name,
-                      )}
-                      className="clay-pill clay-focus inline-flex h-7 w-7 cursor-pointer items-center justify-center text-slate-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40"
-                    >
-                      <X className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ) : (
-        <div
-          data-testid="selected-file-card"
-          className="clay-recessed flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="clay-tile flex h-10 w-10 shrink-0 items-center justify-center p-1.5">
-              <img
-                src={sourceAsset.src}
-                alt=""
-                aria-hidden="true"
-                className="h-7 w-7 object-contain"
-                decoding="async"
-              />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">
-                {selectedFile!.name}
-              </p>
-              <p className="text-xs text-slate-500">
-                {formatFileSize(selectedFile!.size)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              disabled={isConverting}
-              onClick={handleOpenFilePicker}
-              className="clay-pill clay-focus inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.converter.changeFile}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isConverting}
-              onClick={handleReset}
-              aria-label={t.converter.removeFile}
-              className="clay-pill clay-focus inline-flex cursor-pointer items-center justify-center p-2 text-slate-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+          onOpenFilePicker={handleOpenFilePicker}
+          onAddMoreFiles={handleAddMoreFiles}
+          onMoveItem={handleMoveItem}
+          onRemoveItem={handleRemoveItem}
+          onReset={handleReset}
+        />
       )}
 
-      {hasFiles && !result && renderOptions ? (
-        <div className="clay-recessed px-4 py-3.5">
-          <p className="mb-2.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+      {hasFiles &&
+      !result &&
+      (renderOptions || (multiple && mergeable && selectedItems.length > 1)) ? (
+        <div className="clay-recessed space-y-3 px-4 py-3.5">
+          <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             {t.converter.optionsTitle}
           </p>
-          {renderOptions(isConverting)}
+          {renderOptions ? renderOptions(isConverting) : null}
+          {multiple && mergeable && selectedItems.length > 1 ? (
+            <MergeOutputToggle
+              merge={mergeOutput}
+              disabled={isConverting}
+              onChange={setMergeOutput}
+            />
+          ) : null}
         </div>
       ) : null}
 

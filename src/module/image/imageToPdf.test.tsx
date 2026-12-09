@@ -289,6 +289,19 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     // Page 1 landscape A4, Page 2 portrait A4
     expect(pdf.getPage(0).getSize().width).toBeCloseTo(841.89, 1);
     expect(pdf.getPage(1).getSize().width).toBeCloseTo(595.28, 1);
+
+    const separateRes = await convertImagesToPdf(files, 'png', {
+      colorMode: 'normal',
+      pageSize: 'auto',
+      merge: false,
+    });
+    expect(separateRes.artifacts).toHaveLength(3);
+    expect(separateRes.artifacts.map((a) => a.fileName)).toEqual([
+      'hal1.pdf',
+      'hal2.pdf',
+      'hal3.pdf',
+    ]);
+    expect(separateRes.zipFileName).toBe('hal1_batch_pdf.zip');
   });
 
   it('supports adding, reordering, and removing multiple images in PNG to PDF UI', async () => {

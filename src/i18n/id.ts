@@ -63,7 +63,7 @@ export const id: TranslationDictionary = {
     doneButton: 'Selesai',
   },
   converter: {
-    uploadButton: 'Upload File',
+    uploadButton: 'Pilih File',
     dropzoneTitle: 'Tarik & lepas file PDF di sini',
     dropzoneHint: 'Mendukung file .pdf',
     dropzoneTitleFormat: 'Tarik & lepas file {format} di sini',
@@ -161,6 +161,13 @@ export const id: TranslationDictionary = {
     sample32Float: '32-bit Float',
     passwordOptionalLabel: 'Kata sandi arsip (opsional)',
     passwordPlaceholder: 'Kosongkan jika tidak terenkripsi',
+    mergeOutputLabel: 'Output multi-file',
+    mergeOutputMerged: 'Gabung jadi 1 file',
+    mergeOutputSeparate: 'Satu per satu',
+    mergeOutputMergedHint:
+      'Menggabungkan semua file terpilih menjadi satu file hasil.',
+    mergeOutputSeparateHint:
+      'Mengonversi setiap file secara terpisah (unduh satuan atau ZIP).',
     noTextWarning:
       'Tidak ditemukan teks yang dapat diekstrak pada PDF ini (kemungkinan berupa gambar hasil scan).',
     cancelButton: 'Batalkan',
@@ -169,8 +176,8 @@ export const id: TranslationDictionary = {
     cancelConfirmYes: 'Ya, Batalkan',
     cancelConfirmNo: 'Lanjut Konversi',
     errors: {
-      invalidFileType: 'Mohon unggah file PDF yang valid (.pdf).',
-      invalidFormat: 'Mohon unggah file {format} yang valid ({extensions}).',
+      invalidFileType: 'Mohon pilih file PDF yang valid (.pdf).',
+      invalidFormat: 'Mohon pilih file {format} yang valid ({extensions}).',
       emptyPdf: 'File PDF ini tidak memiliki halaman yang dapat dibaca.',
       emptyFile: 'File ini tampak kosong atau tidak dapat dibaca.',
       passwordProtected: 'PDF yang dilindungi kata sandi belum didukung.',

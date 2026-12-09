@@ -63,7 +63,7 @@ export const en: TranslationDictionary = {
     doneButton: 'Done',
   },
   converter: {
-    uploadButton: 'Upload File',
+    uploadButton: 'Select File',
     dropzoneTitle: 'Drop your PDF file here',
     dropzoneHint: 'Supports .pdf files',
     dropzoneTitleFormat: 'Drop your {format} file here',
@@ -161,6 +161,12 @@ export const en: TranslationDictionary = {
     sample32Float: '32-bit Float',
     passwordOptionalLabel: 'Archive password (optional)',
     passwordPlaceholder: 'Leave blank if not encrypted',
+    mergeOutputLabel: 'Multiple files output',
+    mergeOutputMerged: 'Merge into 1 file',
+    mergeOutputSeparate: 'Separate files',
+    mergeOutputMergedHint: 'Combines all selected files into a single output file.',
+    mergeOutputSeparateHint:
+      'Converts each file individually (download one by one or as ZIP).',
     noTextWarning:
       'No selectable text was detected in this PDF (it may contain scanned images).',
     cancelButton: 'Cancel',
@@ -169,8 +175,8 @@ export const en: TranslationDictionary = {
     cancelConfirmYes: 'Yes, Cancel',
     cancelConfirmNo: 'Keep Converting',
     errors: {
-      invalidFileType: 'Please upload a valid PDF file (.pdf).',
-      invalidFormat: 'Please upload a valid {format} file ({extensions}).',
+      invalidFileType: 'Please select a valid PDF file (.pdf).',
+      invalidFormat: 'Please select a valid {format} file ({extensions}).',
       emptyPdf: 'This PDF does not contain any readable pages.',
       emptyFile: 'This file appears to be empty or unreadable.',
       passwordProtected: 'Password-protected PDFs are not supported yet.',

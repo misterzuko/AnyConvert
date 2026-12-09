@@ -207,6 +207,11 @@ export interface TranslationDictionary {
     sample32Float: string;
     passwordOptionalLabel: string;
     passwordPlaceholder: string;
+    mergeOutputLabel: string;
+    mergeOutputMerged: string;
+    mergeOutputSeparate: string;
+    mergeOutputMergedHint: string;
+    mergeOutputSeparateHint: string;
     noTextWarning: string;
     cancelButton: string;
     cancelConfirmTitle: string;

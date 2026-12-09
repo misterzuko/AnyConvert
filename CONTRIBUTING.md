@@ -52,7 +52,7 @@ Want to fix a bug, add a converter, or improve the docs? Follow the setup and Pu
 1. **Fork** the repository on GitHub and **clone** your fork:
 
    ```bash
-   git clone https://github.com/<your-username>/AnyConvert.git
+   git clone https://github.com/misterzuko/AnyConvert.git
    cd AnyConvert
    ```
 

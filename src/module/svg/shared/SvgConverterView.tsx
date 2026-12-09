@@ -2,6 +2,7 @@ import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
 import type { RasterFormat } from '../../image/shared/imageConverter';
 import { ScaleSelector } from '../../pdf/shared/ScaleSelector';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { convertSvgToRaster, isLikelySvgFile } from './svgConverter';
@@ -24,11 +25,28 @@ export function createSvgConverterView(targetFormat: RasterFormat) {
         accept=".svg,image/svg+xml"
         extensionsHint=".svg"
         validateFile={isLikelySvgFile}
+        multiple
         onConvert={(file, onProgress, signal) =>
           convertSvgToRaster(
             file,
             targetFormat,
             { scale, quality, transparentBackground },
+            onProgress,
+            signal,
+          )
+        }
+        onConvertMultiple={(files, onProgress, signal) =>
+          runSequentialBatch(
+            files,
+            targetFormat,
+            (file, prog, sig) =>
+              convertSvgToRaster(
+                file,
+                targetFormat,
+                { scale, quality, transparentBackground },
+                prog,
+                sig,
+              ),
             onProgress,
             signal,
           )

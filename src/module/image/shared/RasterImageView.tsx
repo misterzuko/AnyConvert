@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import {
@@ -37,12 +38,30 @@ export function createRasterImageView(
         accept={sourceMeta.accept}
         extensionsHint={sourceMeta.extensionsHint}
         validateFile={(file) => isLikelyRasterFile(file, sourceFormat)}
+        multiple
         onConvert={(file, onProgress, signal) =>
           convertRasterImage(
             file,
             sourceFormat,
             targetFormat,
             { quality, backgroundColor },
+            onProgress,
+            signal,
+          )
+        }
+        onConvertMultiple={(files, onProgress, signal) =>
+          runSequentialBatch(
+            files,
+            targetFormat,
+            (file, prog, sig) =>
+              convertRasterImage(
+                file,
+                sourceFormat,
+                targetFormat,
+                { quality, backgroundColor },
+                prog,
+                sig,
+              ),
             onProgress,
             signal,
           )

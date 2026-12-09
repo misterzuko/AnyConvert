@@ -1,6 +1,7 @@
 import { PDFDocument, rgb } from 'pdf-lib';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import {
   assertFileSizeLimit,
   MAX_ARCHIVE_FILE_BYTES,
@@ -28,6 +29,8 @@ export interface ImageToPdfOptions {
   colorMode?: ImagePdfColorMode;
   /** PDF page size: 'auto' (match image), 'a4', or 'letter'. Default 'auto'. */
   pageSize?: ImagePdfPageSize;
+  /** Merge all images into a single multi-page PDF (default true). */
+  merge?: boolean;
 }
 
 const STANDARD_PAGE_SIZES: Record<'a4' | 'letter', [number, number]> = {
@@ -197,6 +200,23 @@ export async function convertImagesToPdf(
     );
   }
   throwIfAborted(signal);
+
+  if (options.merge === false && files.length > 1) {
+    return runSequentialBatch(
+      files,
+      'pdf',
+      (file, prog, sig) =>
+        convertImagesToPdf(
+          [file],
+          sourceFormat,
+          { ...options, merge: true },
+          prog,
+          sig,
+        ),
+      onProgress,
+      signal,
+    );
+  }
 
   const colorMode: ImagePdfColorMode = options.colorMode ?? 'normal';
   const pageSize: ImagePdfPageSize = options.pageSize ?? 'auto';

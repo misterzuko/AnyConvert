@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { convertFilesToPdfWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyDocxFile } from '../shared/docxParser';
@@ -34,11 +35,28 @@ export function DocxToPdfView(_props: ConverterModuleViewProps) {
       accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
       extensionsHint=".docx"
       validateFile={isLikelyDocxFile}
+      multiple
+      mergeable
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertDocxToPdf(
           file,
           { quality, pageSize, preservePageBreaks },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertFilesToPdfWithMerge(
+          files,
+          mergeOpts?.merge ?? true,
+          (file, prog, sig) =>
+            convertDocxToPdf(
+              file,
+              { quality, pageSize, preservePageBreaks },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

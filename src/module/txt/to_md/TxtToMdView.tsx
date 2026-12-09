@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { convertFilesToTextWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { convertTxtToMd, isLikelyTxtFile } from './convert';
@@ -17,11 +18,30 @@ export function TxtToMdView(_props: ConverterModuleViewProps) {
       accept=".txt,text/plain"
       extensionsHint=".txt"
       validateFile={isLikelyTxtFile}
+      multiple
+      mergeable
       onConvert={(file, onProgress) =>
         convertTxtToMd(
           file,
           { detectHeadings, detectLists, autoLinkUrls },
           onProgress,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertFilesToTextWithMerge(
+          files,
+          'md',
+          'text/markdown;charset=utf-8',
+          mergeOpts?.merge ?? true,
+          '\n\n---\n\n',
+          (file, prog) =>
+            convertTxtToMd(
+              file,
+              { detectHeadings, detectLists, autoLinkUrls },
+              prog,
+            ),
+          onProgress,
+          signal,
         )
       }
       renderOptions={(disabled) => (

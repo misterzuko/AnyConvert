@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import type { ConverterModuleViewProps } from '../../types';
 import { PdfConverterShell } from '../shared/PdfConverterShell';
 import { ScaleSelector } from '../shared/ScaleSelector';
@@ -13,8 +14,19 @@ export function PdfToJpgView(_props: ConverterModuleViewProps) {
   return (
     <PdfConverterShell
       targetFormat="jpg"
+      multiple
       onConvert={(file, onProgress, signal) =>
         convertPdfToJpg(file, { scale, quality }, onProgress, signal)
+      }
+      onConvertMultiple={(files, onProgress, signal) =>
+        runSequentialBatch(
+          files,
+          'jpg',
+          (file, prog, sig) =>
+            convertPdfToJpg(file, { scale, quality }, prog, sig),
+          onProgress,
+          signal,
+        )
       }
       renderOptions={(disabled) => (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">

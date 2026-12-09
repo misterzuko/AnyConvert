@@ -1,5 +1,13 @@
-import { Document, HeadingLevel, Packer, Paragraph, TextRun } from 'docx';
+import {
+  Document,
+  HeadingLevel,
+  Packer,
+  PageBreak,
+  Paragraph,
+  TextRun,
+} from 'docx';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { readBlobAsText } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { throwIfAborted } from '../../shared/yieldToMain';
@@ -18,6 +26,11 @@ export interface TxtToDocxOptions {
   preserveLineBreaks?: boolean;
 }
 
+export interface TxtToDocxBatchOptions extends TxtToDocxOptions {
+  /** Merge all TXT files into a single DOCX document (default true). */
+  merge?: boolean;
+}
+
 function isHeadingBlock(line: string, isFirstBlock: boolean): boolean {
   const trimmed = line.trim();
   if (!trimmed || trimmed.length > 80) return false;
@@ -28,35 +41,11 @@ function isHeadingBlock(line: string, isFirstBlock: boolean): boolean {
   return isFirstBlock && trimmed.length <= 60 && !trimmed.includes(':');
 }
 
-export async function convertTxtToDocx(
-  file: File,
-  options: TxtToDocxOptions = {},
-  onProgress?: ProgressCallback,
-  signal?: AbortSignal,
-): Promise<ConversionResult> {
-  if (!isLikelyTxtFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Expected TXT file');
-  }
-  if (file.size === 0) {
-    throw new ConverterError('EMPTY_FILE', 'Text file is empty');
-  }
-  assertFileSizeLimit(file, MAX_DOCUMENT_FILE_BYTES);
-  throwIfAborted(signal);
-
-  const detectHeadings = options.detectHeadings ?? true;
-  const preserveLineBreaks = options.preserveLineBreaks ?? true;
-
-  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 25 });
-  const raw = await readBlobAsText(file);
-  throwIfAborted(signal);
-
-  const normalized = raw.replace(/\r\n?/g, '\n').trim();
-  if (!normalized) {
-    throw new ConverterError('EMPTY_FILE', 'Text file has no content');
-  }
-
-  onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 55 });
-
+function buildTxtParagraphs(
+  normalized: string,
+  detectHeadings: boolean,
+  preserveLineBreaks: boolean,
+): { paragraphs: Paragraph[]; words: number } {
   const blocks = normalized.split(/\n{2,}/);
   const paragraphs: Paragraph[] = [];
 
@@ -104,6 +93,51 @@ export async function convertTxtToDocx(
     }
   });
 
+  return { paragraphs, words: normalized.split(/\s+/).length };
+}
+
+async function readAndValidateTxt(
+  file: File,
+  signal?: AbortSignal,
+): Promise<string> {
+  if (!isLikelyTxtFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected TXT file');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'Text file is empty');
+  }
+  assertFileSizeLimit(file, MAX_DOCUMENT_FILE_BYTES);
+  throwIfAborted(signal);
+
+  const raw = await readBlobAsText(file);
+  throwIfAborted(signal);
+
+  const normalized = raw.replace(/\r\n?/g, '\n').trim();
+  if (!normalized) {
+    throw new ConverterError('EMPTY_FILE', 'Text file has no content');
+  }
+  return normalized;
+}
+
+export async function convertTxtToDocx(
+  file: File,
+  options: TxtToDocxOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  const detectHeadings = options.detectHeadings ?? true;
+  const preserveLineBreaks = options.preserveLineBreaks ?? true;
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 25 });
+  const normalized = await readAndValidateTxt(file, signal);
+
+  onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 55 });
+  const { paragraphs, words } = buildTxtParagraphs(
+    normalized,
+    detectHeadings,
+    preserveLineBreaks,
+  );
+
   throwIfAborted(signal);
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 85 });
 
@@ -115,7 +149,6 @@ export async function convertTxtToDocx(
 
   const blob = new Blob([docxBuffer], { type: DOCX_MIME });
   const baseName = getBaseFileName(file.name);
-  const words = normalized.split(/\s+/).length;
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });
 
@@ -130,5 +163,89 @@ export async function convertTxtToDocx(
     pageCount: 1,
     wordCount: words,
     blockCount: paragraphs.length,
+  };
+}
+
+export async function convertTxtsToDocx(
+  files: readonly File[],
+  options: TxtToDocxBatchOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (files.length === 0) {
+    throw new ConverterError('EMPTY_FILE', 'No TXT files provided');
+  }
+  const merge = options.merge ?? true;
+  if (!merge || files.length === 1) {
+    return runSequentialBatch(
+      files,
+      'docx',
+      (file, prog, sig) => convertTxtToDocx(file, options, prog, sig),
+      onProgress,
+      signal,
+    );
+  }
+
+  const detectHeadings = options.detectHeadings ?? true;
+  const preserveLineBreaks = options.preserveLineBreaks ?? true;
+  const allParagraphs: Paragraph[] = [];
+  let totalWords = 0;
+
+  for (let i = 0; i < files.length; i++) {
+    onProgress?.({
+      phase: i === 0 ? 'loading' : 'processing',
+      current: i + 1,
+      total: files.length,
+      percent: Math.round(15 + (i / files.length) * 60),
+    });
+
+    const normalized = await readAndValidateTxt(files[i], signal);
+    if (i > 0) {
+      allParagraphs.push(new Paragraph({ children: [new PageBreak()] }));
+    }
+    const { paragraphs, words } = buildTxtParagraphs(
+      normalized,
+      detectHeadings,
+      preserveLineBreaks,
+    );
+    allParagraphs.push(...paragraphs);
+    totalWords += words;
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({
+    phase: 'finalizing',
+    current: files.length,
+    total: files.length,
+    percent: 85,
+  });
+
+  const doc = new Document({
+    sections: [{ children: allParagraphs }],
+  });
+  const docxBuffer = await Packer.toArrayBuffer(doc);
+  throwIfAborted(signal);
+
+  const blob = new Blob([docxBuffer], { type: DOCX_MIME });
+  const baseName = getBaseFileName(files[0].name);
+
+  onProgress?.({
+    phase: 'finalizing',
+    current: files.length,
+    total: files.length,
+    percent: 100,
+  });
+
+  return {
+    artifacts: [
+      {
+        fileName: `${baseName}.docx`,
+        mimeType: DOCX_MIME,
+        blob,
+      },
+    ],
+    pageCount: files.length,
+    wordCount: totalWords,
+    blockCount: allParagraphs.length,
   };
 }

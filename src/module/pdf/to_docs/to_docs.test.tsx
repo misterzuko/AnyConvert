@@ -116,7 +116,7 @@ describe('module/pdf/to_docs', () => {
     );
 
     expect(screen.getByTestId('upload-file-button').textContent).toContain(
-      'Upload File',
+      'Select File',
     );
 
     const fileInput = screen.getByTestId(

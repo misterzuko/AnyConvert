@@ -56,12 +56,13 @@ export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
         extensionsHint={sourceMeta.extensionsHint}
         validateFile={(file) => isLikelyRasterFile(file, sourceFormat)}
         multiple
+        mergeable
         showPageCountBadge
-        onConvertMultiple={(files, onProgress, signal) =>
+        onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
           convertImagesToPdf(
             files,
             sourceFormat,
-            { colorMode, pageSize },
+            { colorMode, pageSize, merge: mergeOpts?.merge ?? true },
             onProgress,
             signal,
           )

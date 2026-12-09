@@ -1722,7 +1722,7 @@ export async function parsePptxFile(
   signal?: AbortSignal,
 ): Promise<ParsedPresentation> {
   if (!isLikelyPptxFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Please upload a valid .pptx file.');
+    throw new ConverterError('INVALID_FILE_TYPE', 'Please select a valid .pptx file.');
   }
   assertFileSizeLimit(file, MAX_DOCUMENT_FILE_BYTES);
   throwIfAborted(signal);
@@ -1731,7 +1731,7 @@ export async function parsePptxFile(
   throwIfAborted(signal);
 
   if (buffer.byteLength === 0) {
-    throw new ConverterError('EMPTY_FILE', 'The uploaded PPTX file is empty.');
+    throw new ConverterError('EMPTY_FILE', 'The selected PPTX file is empty.');
   }
 
   let zip: JSZip;

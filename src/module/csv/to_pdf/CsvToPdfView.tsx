@@ -10,7 +10,7 @@ import type {
   TablePdfPageSize,
 } from '../../spreadsheet/shared/tableToPdf';
 import type { ConverterModuleViewProps } from '../../types';
-import { convertCsvToPdf } from './convert';
+import { convertCsvsToPdf, convertCsvToPdf } from './convert';
 
 export function CsvToPdfView(_props: ConverterModuleViewProps) {
   const { t } = useI18n();
@@ -44,11 +44,27 @@ export function CsvToPdfView(_props: ConverterModuleViewProps) {
       accept=".csv,text/csv,application/csv"
       extensionsHint=".csv"
       validateFile={isLikelyCsvFile}
+      multiple
+      mergeable
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertCsvToPdf(
           file,
           { delimiter, pageSize, orientation, showGridlines },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertCsvsToPdf(
+          files,
+          {
+            delimiter,
+            pageSize,
+            orientation,
+            showGridlines,
+            merge: mergeOpts?.merge ?? true,
+          },
           onProgress,
           signal,
         )

@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
 import { ScaleSelector } from '../../pdf/shared/ScaleSelector';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyPptxFile, PPTX_MIME_TYPE } from '../shared/pptxParser';
@@ -18,11 +19,27 @@ export function PptxToPngView(_props: ConverterModuleViewProps) {
       accept={`.pptx,${PPTX_MIME_TYPE}`}
       extensionsHint=".pptx"
       validateFile={isLikelyPptxFile}
+      multiple
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertPptxToPng(
           file,
           { scale, transparentBackground },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal) =>
+        runSequentialBatch(
+          files,
+          'png',
+          (file, prog, sig) =>
+            convertPptxToPng(
+              file,
+              { scale, transparentBackground },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

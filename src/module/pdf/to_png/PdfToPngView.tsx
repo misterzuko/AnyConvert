@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import type { ConverterModuleViewProps } from '../../types';
 import { PdfConverterShell } from '../shared/PdfConverterShell';
 import { ScaleSelector } from '../shared/ScaleSelector';
@@ -13,10 +14,26 @@ export function PdfToPngView(_props: ConverterModuleViewProps) {
   return (
     <PdfConverterShell
       targetFormat="png"
+      multiple
       onConvert={(file, onProgress, signal) =>
         convertPdfToPng(
           file,
           { scale, transparentBackground },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal) =>
+        runSequentialBatch(
+          files,
+          'png',
+          (file, prog, sig) =>
+            convertPdfToPng(
+              file,
+              { scale, transparentBackground },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

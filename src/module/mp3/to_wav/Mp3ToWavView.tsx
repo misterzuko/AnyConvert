@@ -1,6 +1,11 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import {
+  assertTotalBatchSizeLimit,
+  runSequentialBatch,
+} from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
+import { MAX_MEDIA_FILE_BYTES } from '../../shared/limits';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyMp3File } from '../to_mp4/convert';
 import {
@@ -21,9 +26,21 @@ export function Mp3ToWavView(_props: ConverterModuleViewProps) {
       accept=".mp3,audio/mpeg,audio/mp3"
       extensionsHint=".mp3"
       validateFile={isLikelyMp3File}
+      multiple
       onConvert={(file, onProgress, signal) =>
         convertMp3ToWav(file, { channelMode, bitDepth }, onProgress, signal)
       }
+      onConvertMultiple={(files, onProgress, signal) => {
+        assertTotalBatchSizeLimit(files, MAX_MEDIA_FILE_BYTES);
+        return runSequentialBatch(
+          files,
+          'wav',
+          (file, prog, sig) =>
+            convertMp3ToWav(file, { channelMode, bitDepth }, prog, sig),
+          onProgress,
+          signal,
+        );
+      }}
       renderOptions={(disabled) => (
         <div className="space-y-3">
           <div className="flex flex-col gap-1.5 text-xs font-medium text-slate-700">
