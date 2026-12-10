@@ -228,11 +228,9 @@ export async function parseTarEntries(
 
     const isDirectory = typeFlag === '5' || resolvedName.endsWith('/');
     if (typeFlag === '0' || typeFlag === '\0' || isDirectory) {
-      const dataCopy = new Uint8Array(payload.length);
-      dataCopy.set(payload);
       entries.push({
         name: resolvedName,
-        data: isDirectory ? new Uint8Array(0) : dataCopy,
+        data: isDirectory ? new Uint8Array(0) : payload,
         isDirectory,
         mode,
         mtimeSeconds,
@@ -250,14 +248,25 @@ export async function parseTarEntries(
 }
 
 /**
- * Serialize archive entries into a valid POSIX USTAR TAR byte array.
+ * Serialize archive entries into a valid POSIX USTAR TAR byte array using a
+ * single output allocation (eliminating intermediate per-entry padded copies).
  */
 export async function buildTarBytes(
   entries: readonly TarEntry[],
 ): Promise<Uint8Array> {
-  const blocks: Uint8Array[] = [];
+  interface PreparedTarEntry {
+    longLinkHeader: Uint8Array | null;
+    longLinkNameBytes: Uint8Array | null;
+    longLinkPaddedLen: number;
+    header: Uint8Array;
+    data: Uint8Array;
+    dataPaddedLen: number;
+  }
+
+  const prepared: PreparedTarEntry[] = [];
   const yieldIfNeeded = createYieldController();
   const defaultMtime = Math.floor(Date.now() / 1000);
+  let totalLength = TAR_BLOCK_SIZE * 2; // Standard 1024-byte zero trailer
 
   for (const entry of entries) {
     const cleanName = entry.isDirectory
@@ -272,42 +281,69 @@ export async function buildTarBytes(
 
     const { name, prefix, needsLongLink } = splitUstarPath(cleanName);
 
+    let longLinkHeader: Uint8Array | null = null;
+    let longLinkNameBytes: Uint8Array | null = null;
+    let longLinkPaddedLen = 0;
+
     if (needsLongLink) {
-      const nameBytes = textEncoder.encode(`${cleanName}\0`);
-      blocks.push(
-        createUstarHeader('././@LongLink', nameBytes.length, 'L', 0o644, mtime),
+      longLinkNameBytes = textEncoder.encode(`${cleanName}\0`);
+      longLinkHeader = createUstarHeader(
+        '././@LongLink',
+        longLinkNameBytes.length,
+        'L',
+        0o644,
+        mtime,
       );
-      const namePad =
-        Math.ceil(nameBytes.length / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE;
-      const paddedNameBlock = new Uint8Array(namePad);
-      paddedNameBlock.set(nameBytes, 0);
-      blocks.push(paddedNameBlock);
+      longLinkPaddedLen =
+        Math.ceil(longLinkNameBytes.length / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE;
+      totalLength += TAR_BLOCK_SIZE + longLinkPaddedLen;
     }
 
-    blocks.push(
-      createUstarHeader(name, data.length, typeFlag, mode, mtime, prefix),
+    const header = createUstarHeader(
+      name,
+      data.length,
+      typeFlag,
+      mode,
+      mtime,
+      prefix,
     );
+    const dataPaddedLen =
+      data.length > 0
+        ? Math.ceil(data.length / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE
+        : 0;
+    totalLength += TAR_BLOCK_SIZE + dataPaddedLen;
 
-    if (data.length > 0) {
-      const paddedLen =
-        Math.ceil(data.length / TAR_BLOCK_SIZE) * TAR_BLOCK_SIZE;
-      const paddedData = new Uint8Array(paddedLen);
-      paddedData.set(data, 0);
-      blocks.push(paddedData);
-    }
+    prepared.push({
+      longLinkHeader,
+      longLinkNameBytes,
+      longLinkPaddedLen,
+      header,
+      data,
+      dataPaddedLen,
+    });
 
     await yieldIfNeeded();
   }
 
-  // Standard 1024-byte (two 512-byte blocks) zero trailer
-  blocks.push(new Uint8Array(TAR_BLOCK_SIZE * 2));
-
-  const totalLength = blocks.reduce((sum, b) => sum + b.length, 0);
+  // Uint8Array is zero-initialized by spec, so padding & trailer bytes are already 0
   const result = new Uint8Array(totalLength);
   let cursor = 0;
-  for (const block of blocks) {
-    result.set(block, cursor);
-    cursor += block.length;
+
+  for (const item of prepared) {
+    if (item.longLinkHeader && item.longLinkNameBytes) {
+      result.set(item.longLinkHeader, cursor);
+      cursor += TAR_BLOCK_SIZE;
+      result.set(item.longLinkNameBytes, cursor);
+      cursor += item.longLinkPaddedLen;
+    }
+
+    result.set(item.header, cursor);
+    cursor += TAR_BLOCK_SIZE;
+
+    if (item.data.length > 0) {
+      result.set(item.data, cursor);
+      cursor += item.dataPaddedLen;
+    }
   }
 
   return result;

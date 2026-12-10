@@ -14,7 +14,8 @@ describe('AnyConvert App integration', () => {
     fireEvent.click(screen.getByRole('button', { name: /^PDF$/i }));
     expect(screen.getByText('PDF to DOCS')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'ID' }));
+    fireEvent.click(screen.getByTestId('language-menu-button'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /ID/i }));
     expect(document.documentElement.lang).toBe('id');
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Aplikasi Ini Milik Anda, Konverter Pribadimu',
@@ -32,10 +33,11 @@ describe('AnyConvert App integration', () => {
     expect(screen.queryByTestId('converter-modal')).toBeNull();
   });
 
-  it('shows localized Coming Soon toast when clicking a coming-soon converter', () => {
+  it('opens the active ZIP to RAR converter modal when searching and clicking ZIP to RAR', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'ID' }));
+    fireEvent.click(screen.getByTestId('language-menu-button'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /ID/i }));
     const searchInput = screen.getByPlaceholderText(
       'Cari konverter atau format...',
     );
@@ -44,12 +46,12 @@ describe('AnyConvert App integration', () => {
     const cardButton = screen.getByRole('button', { name: /ZIP to RAR/i });
     fireEvent.click(cardButton);
 
-    const toast = screen.getByTestId('coming-soon-toast');
-    expect(within(toast).getByText('ZIP to RAR')).toBeTruthy();
-    expect(within(toast).getByText('Segera Hadir')).toBeTruthy();
+    const dialog = screen.getByTestId('converter-modal');
+    expect(within(dialog).getByText('ZIP to RAR')).toBeTruthy();
+    expect(within(dialog).getByTestId('upload-file-button')).toBeTruthy();
 
-    fireEvent.click(within(toast).getByRole('button', { name: 'Tutup dialog' }));
-    expect(screen.queryByTestId('coming-soon-toast')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Tutup dialog' }));
+    expect(screen.queryByTestId('converter-modal')).toBeNull();
   });
 
   it('persists selected main bar extensions to localStorage and restores them on remount', () => {

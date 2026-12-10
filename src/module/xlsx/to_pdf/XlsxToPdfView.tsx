@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { convertFilesToPdfWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import { isLikelyXlsxFile } from '../../spreadsheet/shared/csvCodec';
 import type {
@@ -34,11 +35,28 @@ export function XlsxToPdfView(_props: ConverterModuleViewProps) {
       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       extensionsHint=".xlsx"
       validateFile={isLikelyXlsxFile}
+      multiple
+      mergeable
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertXlsxToPdf(
           file,
           { pageSize, orientation, showGridlines, showSheetTitles },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertFilesToPdfWithMerge(
+          files,
+          mergeOpts?.merge ?? true,
+          (file, prog, sig) =>
+            convertXlsxToPdf(
+              file,
+              { pageSize, orientation, showGridlines, showSheetTitles },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

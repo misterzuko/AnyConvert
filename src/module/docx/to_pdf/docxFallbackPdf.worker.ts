@@ -1,3 +1,4 @@
+import { toOwnedArrayBuffer } from '../../shared/bufferUtils';
 import type { WorkerOutboundMessage } from '../../shared/workerRunner';
 import { ConverterError } from '../../types';
 import type { DocxBlock } from '../shared/docxParser';
@@ -34,11 +35,10 @@ self.onmessage = async (event: MessageEvent<DocxFallbackPdfWorkerRequest>) => {
       blocks,
       options,
     );
-    const copy = new Uint8Array(pdfBytes.byteLength);
-    copy.set(pdfBytes);
+    const outBuffer = toOwnedArrayBuffer(pdfBytes);
     post(
-      { type: 'result', payload: { buffer: copy.buffer, pageCount } },
-      [copy.buffer],
+      { type: 'result', payload: { buffer: outBuffer, pageCount } },
+      [outBuffer],
     );
   } catch (error) {
     if (error instanceof ConverterError) {

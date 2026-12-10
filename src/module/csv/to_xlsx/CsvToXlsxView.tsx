@@ -6,7 +6,7 @@ import {
   isLikelyCsvFile,
 } from '../../spreadsheet/shared/csvCodec';
 import type { ConverterModuleViewProps } from '../../types';
-import { convertCsvToXlsx } from './convert';
+import { convertCsvsToXlsx, convertCsvToXlsx } from './convert';
 
 export function CsvToXlsxView(_props: ConverterModuleViewProps) {
   const { t } = useI18n();
@@ -28,10 +28,25 @@ export function CsvToXlsxView(_props: ConverterModuleViewProps) {
       accept=".csv,text/csv,application/csv"
       extensionsHint=".csv"
       validateFile={isLikelyCsvFile}
+      multiple
+      mergeable
       onConvert={(file, onProgress, signal) =>
         convertCsvToXlsx(
           file,
           { delimiter, boldHeader, detectTypes },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertCsvsToXlsx(
+          files,
+          {
+            delimiter,
+            boldHeader,
+            detectTypes,
+            merge: mergeOpts?.merge ?? true,
+          },
           onProgress,
           signal,
         )

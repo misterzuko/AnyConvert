@@ -7,6 +7,7 @@ import { FileTypeSelector } from './components/FileTypeSelector';
 import { Footer } from './components/Footer';
 import { LookMoreModal } from './components/LookMoreModal';
 import { Navbar } from './components/Navbar';
+import { PwaToast } from './components/PwaToast';
 import { SearchBar } from './components/SearchBar';
 import { ToolPreviewModal } from './components/ToolPreviewModal';
 import {
@@ -20,6 +21,7 @@ import { filterConverters } from './data/filterConverters';
 import type { SourceCategory } from './i18n/types';
 import { I18nProvider, useI18n } from './i18n/useI18n';
 import { getConverterModule } from './module/registry';
+import { usePwaStatus } from './pwa/usePwaStatus';
 
 export const VISIBLE_CATEGORIES_STORAGE_KEY = 'anyconvert.visibleCategories';
 
@@ -81,6 +83,7 @@ function LandingWorkspace() {
     item: ConverterItem;
     nonce: number;
   } | null>(null);
+  const pwaStatus = usePwaStatus();
 
   const connectorAreaRef = useRef<HTMLDivElement>(null);
 
@@ -136,9 +139,13 @@ function LandingWorkspace() {
 
   return (
     <div id="top" className="light-clay-backdrop flex min-h-screen flex-col">
-      <Navbar />
+      <Navbar
+        canInstallApp={pwaStatus.canTriggerNativeInstall}
+        isInstallingApp={pwaStatus.isInstalling}
+        onInstallApp={() => void pwaStatus.installApp()}
+      />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pt-10 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-14 lg:px-8">
         <section aria-label={t.brand.name} className="text-center">
           <h1 className="mx-auto max-w-3xl text-balance text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
             {t.hero.tagline}
@@ -185,6 +192,25 @@ function LandingWorkspace() {
         key={toastState?.nonce ?? 'idle'}
         item={toastState?.item ?? null}
         onDismiss={() => setToastState(null)}
+      />
+
+      <PwaToast
+        showOfflineToast={pwaStatus.showOfflineToast}
+        onDismissOffline={pwaStatus.dismissOffline}
+        needRefresh={pwaStatus.needRefresh}
+        isUpdating={pwaStatus.isUpdating}
+        onUpdateNow={() => void pwaStatus.updateNow()}
+        onDismissUpdate={pwaStatus.dismissUpdate}
+        hasBottomOffset={Boolean(toastState?.item)}
+        showInstallPrompt={pwaStatus.showInstallPrompt}
+        isIosInstallHint={pwaStatus.isIosInstallHint}
+        isInstalling={pwaStatus.isInstalling}
+        isCachingOffline={pwaStatus.isCachingOffline}
+        offlineReady={pwaStatus.offlineReady}
+        onInstallApp={() => void pwaStatus.installApp()}
+        onDismissInstall={pwaStatus.dismissInstall}
+        showOfflineReadyToast={pwaStatus.showOfflineReadyToast}
+        onDismissOfflineReady={pwaStatus.dismissOfflineReady}
       />
 
       <LookMoreModal

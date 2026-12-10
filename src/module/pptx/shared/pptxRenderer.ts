@@ -8,6 +8,11 @@ import {
   type PDFPage,
 } from 'pdf-lib';
 import { getBaseFileName, padPageNumber } from '../../pdf/shared/downloadUtils';
+import {
+  compressZlib,
+  drawFlateImageOnPdfPage,
+} from '../../shared/bufferUtils';
+import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
 import {
   ConverterError,
@@ -15,21 +20,22 @@ import {
   type ProgressCallback,
 } from '../../types';
 import { blendOverWhite, rgbaToCss, type RgbaColor } from './pptxColor';
-import type {
-  ArrowType,
-  ParsedFill,
-  ParsedParagraph,
-  ParsedPresentation,
-  ParsedSlide,
-  ParsedStroke,
-  ParsedTextBody,
-  PptxChartElement,
-  PptxGroupElement,
-  PptxImageElement,
-  PptxShapeElement,
-  PptxTableElement,
-  SlideElement,
-  Transform2D,
+import {
+  bytesToBase64,
+  type ArrowType,
+  type ParsedFill,
+  type ParsedParagraph,
+  type ParsedPresentation,
+  type ParsedSlide,
+  type ParsedStroke,
+  type ParsedTextBody,
+  type PptxChartElement,
+  type PptxGroupElement,
+  type PptxImageElement,
+  type PptxShapeElement,
+  type PptxTableElement,
+  type SlideElement,
+  type Transform2D,
 } from './pptxParser';
 
 export type PptxPdfPageSize = 'auto' | 'a4' | 'letter';
@@ -268,7 +274,59 @@ function renderShapeDom(shape: PptxShapeElement): HTMLDivElement {
   const hasVisibleFill = shape.fill.type !== 'none' && !shape.isLineOnly;
   const hasVisibleStroke = shape.stroke !== null;
 
-  if (hasVisibleFill || hasVisibleStroke) {
+  const canUseCssBox =
+    !shape.isLineOnly &&
+    (shape.preset === 'rect' ||
+      shape.preset === 'roundRect' ||
+      shape.preset === 'ellipse') &&
+    (!shape.stroke ||
+      (!shape.stroke.headArrow &&
+        !shape.stroke.tailArrow &&
+        shape.stroke.dash !== 'dashDot'));
+
+  if ((hasVisibleFill || hasVisibleStroke) && canUseCssBox) {
+    const bgLayer = document.createElement('div');
+    bgLayer.style.position = 'absolute';
+    bgLayer.style.inset = '0';
+    bgLayer.style.boxSizing = 'border-box';
+    bgLayer.style.overflow = 'hidden';
+
+    if (shape.preset === 'ellipse') {
+      bgLayer.style.borderRadius = '50%';
+    } else if (shape.preset === 'roundRect') {
+      const r = Math.round(Math.min(w, h) * 0.12);
+      bgLayer.style.borderRadius = `${r}px`;
+    }
+
+    if (hasVisibleFill) {
+      if (shape.fill.type === 'solid') {
+        bgLayer.style.backgroundColor = rgbaToCss(shape.fill.color);
+      } else if (shape.fill.type === 'gradient' && shape.fill.stops.length > 0) {
+        const stopStr = shape.fill.stops
+          .map((s) => `${rgbaToCss(s.color)} ${Math.round(s.pos * 100)}%`)
+          .join(', ');
+        bgLayer.style.backgroundImage = shape.fill.radial
+          ? `radial-gradient(circle, ${stopStr})`
+          : `linear-gradient(${shape.fill.angleDeg}deg, ${stopStr})`;
+      } else if (shape.fill.type === 'image') {
+        bgLayer.style.backgroundImage = `url("${shape.fill.dataUrl}")`;
+        bgLayer.style.backgroundSize = 'cover';
+        bgLayer.style.backgroundPosition = 'center';
+      }
+    }
+
+    if (shape.stroke) {
+      const style =
+        shape.stroke.dash === 'dash'
+          ? 'dashed'
+          : shape.stroke.dash === 'dot'
+            ? 'dotted'
+            : 'solid';
+      bgLayer.style.border = `${shape.stroke.widthPx}px ${style} ${rgbaToCss(shape.stroke.color)}`;
+    }
+
+    wrapper.appendChild(bgLayer);
+  } else if (hasVisibleFill || hasVisibleStroke) {
     const svg = document.createElementNS(SVG_NS, 'svg');
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     svg.setAttribute('width', String(w));
@@ -312,7 +370,11 @@ function renderShapeDom(shape: PptxShapeElement): HTMLDivElement {
         pat.setAttribute('width', '1');
         pat.setAttribute('height', '1');
         const img = document.createElementNS(SVG_NS, 'image');
-        img.setAttribute('href', shape.fill.dataUrl);
+        // Serialized SVGs in html2canvas cannot load blob: URLs; convert lazily to data: URL
+        const href = shape.fill.dataUrl.startsWith('blob:')
+          ? `data:${shape.fill.mimeType};base64,${bytesToBase64(shape.fill.bytes)}`
+          : shape.fill.dataUrl;
+        img.setAttribute('href', href);
         img.setAttribute('width', String(w));
         img.setAttribute('height', String(h));
         img.setAttribute('preserveAspectRatio', 'xMidYMid slice');
@@ -697,7 +759,7 @@ export function buildSlideDomElement(
   return root;
 }
 
-async function waitForSlideAssets(container: HTMLElement): Promise<void> {
+async function waitForFontsOnce(): Promise<void> {
   if (typeof document !== 'undefined' && 'fonts' in document) {
     try {
       await document.fonts.ready;
@@ -705,8 +767,12 @@ async function waitForSlideAssets(container: HTMLElement): Promise<void> {
       // Ignore font readiness errors
     }
   }
+}
 
+async function waitForSlideAssets(container: HTMLElement): Promise<void> {
   const images = Array.from(container.querySelectorAll('img'));
+  if (images.length === 0) return;
+
   await Promise.all(
     images.map(async (img) => {
       if (img.complete && img.naturalWidth > 0) return;
@@ -727,14 +793,6 @@ async function waitForSlideAssets(container: HTMLElement): Promise<void> {
       });
     }),
   );
-
-  await new Promise<void>((resolve) => {
-    if (typeof requestAnimationFrame === 'function') {
-      requestAnimationFrame(() => resolve());
-    } else {
-      setTimeout(resolve, 0);
-    }
-  });
 }
 
 async function renderSlideDomToCanvas(
@@ -772,6 +830,8 @@ async function renderSlideDomToCanvas(
     const useTransparent =
       transparentBackground && (!slide.background || slide.background.type === 'none');
 
+    // Slide DOM uses 100% inline styles; skip the Preact app DOM and all page
+    // stylesheets so html2canvas doesn't clone & re-parse Tailwind CSS per slide.
     const canvas = await html2canvas(slideEl, {
       scale,
       backgroundColor: useTransparent ? null : '#ffffff',
@@ -781,6 +841,17 @@ async function renderSlideDomToCanvas(
       width: slide.widthPx,
       height: slide.heightPx,
       windowWidth: Math.max(slide.widthPx + 80, 1280),
+      ignoreElements: (el) => {
+        if (el === host || el === slideEl) return false;
+        if (el.parentElement === document.body) return true;
+        if (
+          el.tagName === 'STYLE' ||
+          (el.tagName === 'LINK' && (el as HTMLLinkElement).rel === 'stylesheet')
+        ) {
+          return true;
+        }
+        return false;
+      },
     });
 
     return canvas;
@@ -887,26 +958,13 @@ function canvasToBlob(
   });
 }
 
-function canvasToBytes(
+async function canvasToBytes(
   canvas: HTMLCanvasElement,
   mime: 'image/jpeg' | 'image/png',
   quality?: number,
 ): Promise<Uint8Array> {
-  return canvasToBlob(canvas, mime, quality).then(
-    (blob) =>
-      new Promise<Uint8Array>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          if (reader.result instanceof ArrayBuffer) {
-            resolve(new Uint8Array(reader.result));
-          } else {
-            reject(new Error('Failed to read encoded slide bytes'));
-          }
-        };
-        reader.onerror = () => reject(new Error('Failed to read encoded slide bytes'));
-        reader.readAsArrayBuffer(blob);
-      }),
-  );
+  const blob = await canvasToBlob(canvas, mime, quality);
+  return new Uint8Array(await readBlobAsArrayBuffer(blob));
 }
 
 export async function renderPptxSlidesToImages(
@@ -928,6 +986,7 @@ export async function renderPptxSlidesToImages(
 
   const artifacts: ConvertedArtifact[] = [];
   const yieldIfNeeded = createYieldController(undefined, signal);
+  await waitForFontsOnce();
 
   for (let i = 0; i < totalSlides; i++) {
     throwIfAborted(signal);
@@ -1260,6 +1319,7 @@ export async function renderPptxToPdfBytes(
   const pdfDoc = await PDFDocument.create();
   const totalSlides = presentation.slides.length;
   const yieldIfNeeded = createYieldController(undefined, signal);
+  await waitForFontsOnce();
 
   let fallbackFonts: { regular: PDFFont; bold: PDFFont; italic: PDFFont } | null = null;
   const ensureFallbackFonts = async () => {
@@ -1298,18 +1358,9 @@ export async function renderPptxToPdfBytes(
 
     if (canvas) {
       try {
-        const imgBytes = await canvasToBytes(
-          canvas,
-          qualityCfg.mime,
-          qualityCfg.jpegQuality,
-        );
-        const embedded =
-          qualityCfg.mime === 'image/png'
-            ? await pdfDoc.embedPng(imgBytes)
-            : await pdfDoc.embedJpg(imgBytes);
-
+        let rect: { x: number; y: number; width: number; height: number };
         if (pageSize === 'auto') {
-          page.drawImage(embedded, { x: 0, y: 0, width: pdfW, height: pdfH });
+          rect = { x: 0, y: 0, width: pdfW, height: pdfH };
         } else {
           page.drawRectangle({
             x: 0,
@@ -1321,12 +1372,57 @@ export async function renderPptxToPdfBytes(
           const fit = Math.min(pdfW / slide.widthPt, pdfH / slide.heightPt);
           const drawW = slide.widthPt * fit;
           const drawH = slide.heightPt * fit;
-          page.drawImage(embedded, {
+          rect = {
             x: (pdfW - drawW) / 2,
             y: (pdfH - drawH) / 2,
             width: drawW,
             height: drawH,
-          });
+          };
+        }
+
+        let embeddedDirectly = false;
+        if (qualityCfg.mime === 'image/png') {
+          try {
+            const ctx = canvas.getContext('2d', { willReadFrequently: true });
+            if (ctx) {
+              const w = canvas.width;
+              const h = canvas.height;
+              const rgba = ctx.getImageData(0, 0, w, h).data;
+              const totalPixels = w * h;
+              const rgbBytes = new Uint8Array(totalPixels * 3);
+              for (let p = 0, q = 0; p < totalPixels * 4; p += 4, q += 3) {
+                rgbBytes[q] = rgba[p];
+                rgbBytes[q + 1] = rgba[p + 1];
+                rgbBytes[q + 2] = rgba[p + 2];
+              }
+              const compressed = await compressZlib(rgbBytes);
+              drawFlateImageOnPdfPage(
+                pdfDoc,
+                page,
+                compressed,
+                w,
+                h,
+                'DeviceRGB',
+                rect,
+              );
+              embeddedDirectly = true;
+            }
+          } catch {
+            embeddedDirectly = false;
+          }
+        }
+
+        if (!embeddedDirectly) {
+          const imgBytes = await canvasToBytes(
+            canvas,
+            qualityCfg.mime,
+            qualityCfg.jpegQuality,
+          );
+          const embedded =
+            qualityCfg.mime === 'image/png'
+              ? await pdfDoc.embedPng(imgBytes)
+              : await pdfDoc.embedJpg(imgBytes);
+          page.drawImage(embedded, rect);
         }
       } finally {
         canvas.width = 0;

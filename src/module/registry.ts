@@ -2,7 +2,9 @@ import type { ConverterToolId } from '../i18n/types';
 import {
   rarToTarModule,
   rarToZipModule,
+  tarToRarModule,
   tarToZipModule,
+  zipToRarModule,
   zipToTarModule,
 } from './archive';
 import { csvToPdfModule } from './csv/to_pdf';
@@ -10,9 +12,17 @@ import { csvToXlsxModule } from './csv/to_xlsx';
 import { docxToMdModule } from './docx/to_md';
 import { docxToPdfModule } from './docx/to_pdf';
 import {
+  avifToJpgModule,
+  avifToPdfModule,
+  avifToPngModule,
+  avifToWebpModule,
+  jpgToAvifModule,
+  jpgToPdfModule,
   jpgToPngModule,
   jpgToWebpModule,
+  pngToAvifModule,
   pngToJpgModule,
+  pngToPdfModule,
   pngToWebpModule,
   webpToJpgModule,
   webpToPngModule,
@@ -51,12 +61,20 @@ const MODULE_REGISTRY: Partial<Record<ConverterToolId, ConverterModule<any>>> = 
   'pptx-to-pdf': pptxToPdfModule,
   'pptx-to-jpg': pptxToJpgModule,
   'pptx-to-png': pptxToPngModule,
+  'jpg-to-pdf': jpgToPdfModule,
   'jpg-to-png': jpgToPngModule,
   'jpg-to-webp': jpgToWebpModule,
+  'jpg-to-avif': jpgToAvifModule,
+  'png-to-pdf': pngToPdfModule,
   'png-to-jpg': pngToJpgModule,
   'png-to-webp': pngToWebpModule,
+  'png-to-avif': pngToAvifModule,
   'webp-to-jpg': webpToJpgModule,
   'webp-to-png': webpToPngModule,
+  'avif-to-pdf': avifToPdfModule,
+  'avif-to-jpg': avifToJpgModule,
+  'avif-to-png': avifToPngModule,
+  'avif-to-webp': avifToWebpModule,
   'md-to-txt': mdToTxtModule,
   'txt-to-md': txtToMdModule,
   'txt-to-pdf': txtToPdfModule,
@@ -72,9 +90,11 @@ const MODULE_REGISTRY: Partial<Record<ConverterToolId, ConverterModule<any>>> = 
   'mp3-to-wav': mp3ToWavModule,
   'wav-to-mp3': wavToMp3Module,
   'zip-to-tar': zipToTarModule,
+  'zip-to-rar': zipToRarModule,
   'rar-to-zip': rarToZipModule,
   'rar-to-tar': rarToTarModule,
   'tar-to-zip': tarToZipModule,
+  'tar-to-rar': tarToRarModule,
 };
 
 export function getConverterModule(

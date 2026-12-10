@@ -19,32 +19,36 @@ export async function convertPptxToJpg(
 ): Promise<ConversionResult> {
   onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 10 });
   const presentation = await parsePptxFile(file, signal);
-  throwIfAborted(signal);
+  try {
+    throwIfAborted(signal);
 
-  const artifacts = await renderPptxSlidesToImages(
-    presentation,
-    file.name,
-    {
-      mimeType: 'image/jpeg',
-      extension: 'jpg',
-      scale: options.scale ?? 2,
-      quality: options.quality ?? 0.92,
-    },
-    onProgress,
-    signal,
-  );
-  throwIfAborted(signal);
+    const artifacts = await renderPptxSlidesToImages(
+      presentation,
+      file.name,
+      {
+        mimeType: 'image/jpeg',
+        extension: 'jpg',
+        scale: options.scale ?? 2,
+        quality: options.quality ?? 0.92,
+      },
+      onProgress,
+      signal,
+    );
+    throwIfAborted(signal);
 
-  onProgress?.({
-    phase: 'finalizing',
-    current: presentation.slideCount,
-    total: presentation.slideCount,
-    percent: 100,
-  });
+    onProgress?.({
+      phase: 'finalizing',
+      current: presentation.slideCount,
+      total: presentation.slideCount,
+      percent: 100,
+    });
 
-  return {
-    artifacts,
-    pageCount: presentation.slideCount,
-    zipFileName: `${getBaseFileName(file.name)}_jpg.zip`,
-  };
+    return {
+      artifacts,
+      pageCount: presentation.slideCount,
+      zipFileName: `${getBaseFileName(file.name)}_jpg.zip`,
+    };
+  } finally {
+    presentation.cleanup?.();
+  }
 }

@@ -1,13 +1,22 @@
-import JSZip from 'jszip';
 import {
   createExtractorFromData,
   UnrarError,
 } from 'node-unrar-js/esm/index.esm.js';
 import unrarWasmUrl from 'node-unrar-js/esm/js/unrar.wasm?url';
-import { createYieldController } from '../../shared/yieldToMain';
+import {
+  createThrottledProgress,
+  toOwnedArrayBuffer,
+} from '../../shared/bufferUtils';
+import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
 import { ConverterError, type ProgressCallback } from '../../types';
-import type { ArchiveProgressResult } from './archiveCore';
-import { buildTarBytes, type TarEntry } from './tarCodec';
+import {
+  type ArchiveProgressResult,
+  buildZipBufferFromEntries,
+  maybeDecompressGzip,
+  parseZipEntries,
+} from './archiveCore';
+import { buildRar5Bytes, deduplicateEntryPath } from './rarCodec';
+import { buildTarBytes, parseTarEntries, type TarEntry } from './tarCodec';
 
 let cachedWasmPromise: Promise<ArrayBuffer | undefined> | null = null;
 
@@ -51,6 +60,8 @@ function mapUnrarError(error: unknown): ConverterError {
 
 /**
  * Extract all entries from a `.rar` buffer using `node-unrar-js` (WASM).
+ * Calls `extractor.extract()` directly (avoiding a separate `getFileList()`
+ * handle that leaks a WASM `RarArchive` instance when not drained).
  */
 export async function extractRarEntries(
   buffer: ArrayBuffer,
@@ -58,6 +69,7 @@ export async function extractRarEntries(
   onProgress?: ProgressCallback,
   signal?: AbortSignal,
 ): Promise<TarEntry[]> {
+  const reportProgress = createThrottledProgress(onProgress);
   try {
     const wasmBinary = await getUnrarWasmBinary();
     const extractor = await createExtractorFromData({
@@ -66,17 +78,16 @@ export async function extractRarEntries(
       password: password || undefined,
     });
 
-    const list = extractor.getFileList();
-    if (list.arcHeader.flags.headerEncrypted && !password) {
+    const extracted = extractor.extract({
+      password: password || undefined,
+    });
+
+    if (extracted.arcHeader.flags.headerEncrypted && !password) {
       throw new ConverterError(
         'PASSWORD_PROTECTED',
         'RAR archive header is password-protected',
       );
     }
-
-    const extracted = extractor.extract({
-      password: password || undefined,
-    });
 
     const entries: TarEntry[] = [];
     const yieldIfNeeded = createYieldController(undefined, signal);
@@ -107,7 +118,7 @@ export async function extractRarEntries(
 
       idx++;
       if (idx % 10 === 0) {
-        onProgress?.({
+        reportProgress?.({
           phase: 'processing',
           current: idx,
           total: idx + 1,
@@ -135,46 +146,16 @@ export async function rarBufferToZipBuffer(
   signal?: AbortSignal,
 ): Promise<ArchiveProgressResult> {
   const entries = await extractRarEntries(buffer, password, onProgress, signal);
-  const zip = new JSZip();
-  const total = entries.length;
-  const yieldIfNeeded = createYieldController(undefined, signal);
-
-  for (let i = 0; i < total; i++) {
-    const entry = entries[i];
-    const date =
-      entry.mtimeSeconds && entry.mtimeSeconds > 0
-        ? new Date(entry.mtimeSeconds * 1000)
-        : undefined;
-
-    if (entry.isDirectory) {
-      zip.folder(entry.name);
-    } else {
-      zip.file(entry.name, entry.data, date ? { date } : undefined);
-    }
-
-    onProgress?.({
-      phase: 'processing',
-      current: i + 1,
-      total,
-      percent: Math.round(55 + ((i + 1) / total) * 30),
-    });
-    await yieldIfNeeded();
-  }
+  throwIfAborted(signal);
 
   onProgress?.({
     phase: 'finalizing',
-    current: total,
-    total,
+    current: entries.length,
+    total: entries.length,
     percent: 90,
   });
 
-  const level = Math.min(9, Math.max(1, compressionLevel));
-  const zipBuffer = await zip.generateAsync({
-    type: 'arraybuffer',
-    compression: 'DEFLATE',
-    compressionOptions: { level },
-  });
-
+  const zipBuffer = buildZipBufferFromEntries(entries, compressionLevel);
   return { buffer: zipBuffer, entryCount: entries.length };
 }
 
@@ -185,6 +166,7 @@ export async function rarBufferToTarBuffer(
   signal?: AbortSignal,
 ): Promise<ArchiveProgressResult> {
   const entries = await extractRarEntries(buffer, password, onProgress, signal);
+  throwIfAborted(signal);
 
   onProgress?.({
     phase: 'finalizing',
@@ -194,8 +176,88 @@ export async function rarBufferToTarBuffer(
   });
 
   const tarBytes = await buildTarBytes(entries);
-  const copy = new Uint8Array(tarBytes.byteLength);
-  copy.set(tarBytes);
+  return { buffer: toOwnedArrayBuffer(tarBytes), entryCount: entries.length };
+}
 
-  return { buffer: copy.buffer, entryCount: entries.length };
+/**
+ * Worker-safe archive merge: extracts multiple ZIP/TAR/RAR `ArrayBuffer`s,
+ * deduplicates entry paths, and re-packages them into a single ZIP, TAR, or RAR.
+ */
+export async function mergeArchiveBuffers(
+  buffers: readonly ArrayBuffer[],
+  sourceFormat: 'zip' | 'tar' | 'rar',
+  targetFormat: 'zip' | 'tar' | 'rar',
+  compressionLevel = 6,
+  password?: string,
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ArchiveProgressResult> {
+  const reportProgress = createThrottledProgress(onProgress);
+  const seenPaths = new Set<string>();
+  const mergedEntries: TarEntry[] = [];
+  const total = buffers.length;
+
+  for (let i = 0; i < total; i++) {
+    throwIfAborted(signal);
+    reportProgress?.({
+      phase: i === 0 ? 'loading' : 'processing',
+      current: i + 1,
+      total,
+      percent: Math.round(10 + (i / total) * 65),
+    });
+
+    let entries: TarEntry[];
+    if (sourceFormat === 'zip') {
+      entries = parseZipEntries(buffers[i]);
+    } else if (sourceFormat === 'tar') {
+      const rawBytes = await maybeDecompressGzip(new Uint8Array(buffers[i]));
+      entries = await parseTarEntries(rawBytes);
+    } else {
+      entries = await extractRarEntries(
+        buffers[i],
+        password,
+        reportProgress,
+        signal,
+      );
+    }
+
+    for (let j = 0; j < entries.length; j++) {
+      const entry = entries[j];
+      if (entry.isDirectory) {
+        mergedEntries.push(entry);
+      } else {
+        mergedEntries.push({
+          ...entry,
+          name: deduplicateEntryPath(entry.name, seenPaths),
+        });
+      }
+    }
+  }
+
+  throwIfAborted(signal);
+  onProgress?.({
+    phase: 'finalizing',
+    current: total,
+    total,
+    percent: 85,
+  });
+
+  if (targetFormat === 'tar') {
+    const tarBytes = await buildTarBytes(mergedEntries);
+    return {
+      buffer: toOwnedArrayBuffer(tarBytes),
+      entryCount: mergedEntries.length,
+    };
+  }
+
+  if (targetFormat === 'rar') {
+    const rarBytes = await buildRar5Bytes(mergedEntries, onProgress, signal);
+    return {
+      buffer: toOwnedArrayBuffer(rarBytes),
+      entryCount: mergedEntries.length,
+    };
+  }
+
+  const zipBuffer = buildZipBufferFromEntries(mergedEntries, compressionLevel);
+  return { buffer: zipBuffer, entryCount: mergedEntries.length };
 }

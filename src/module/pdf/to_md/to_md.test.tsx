@@ -152,4 +152,82 @@ describe('module/pdf/to_md', () => {
     expect(screen.getByTestId('copy-markdown-button')).toBeTruthy();
     expect(screen.getByTestId('download-result-button')).toBeTruthy();
   });
+
+  it('renders extracted PDF tables as GitHub-Flavored Markdown tables', () => {
+    const md = buildMarkdownFromExtracted({
+      pageCount: 1,
+      wordCount: 6,
+      blockCount: 2,
+      hasText: true,
+      pages: [
+        {
+          pageNumber: 1,
+          blocks: [
+            {
+              type: 'heading',
+              level: 1,
+              text: 'Report',
+              spans: [{ text: 'Report', bold: true, italic: false }],
+            },
+            {
+              type: 'table',
+              text: 'Metric Value Revenue $500',
+              rows: [
+                {
+                  isHeader: true,
+                  cells: [
+                    {
+                      blocks: [
+                        {
+                          type: 'paragraph',
+                          text: 'Metric',
+                          spans: [{ text: 'Metric', bold: true, italic: false }],
+                        },
+                      ],
+                    },
+                    {
+                      blocks: [
+                        {
+                          type: 'paragraph',
+                          text: 'Value',
+                          spans: [{ text: 'Value', bold: true, italic: false }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  cells: [
+                    {
+                      blocks: [
+                        {
+                          type: 'paragraph',
+                          text: 'Revenue',
+                          spans: [{ text: 'Revenue', bold: false, italic: false }],
+                        },
+                      ],
+                    },
+                    {
+                      blocks: [
+                        {
+                          type: 'paragraph',
+                          text: '$500',
+                          spans: [{ text: '$500', bold: false, italic: false }],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+
+    expect(md).toContain('# Report');
+    expect(md).toContain('| **Metric** | **Value** |');
+    expect(md).toContain('| --- | --- |');
+    expect(md).toContain('| Revenue | $500 |');
+  });
 });

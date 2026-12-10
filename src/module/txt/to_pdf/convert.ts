@@ -1,5 +1,6 @@
 import { PDFDocument, rgb, StandardFonts, type PDFFont } from 'pdf-lib';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsText } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { createYieldController, throwIfAborted } from '../../shared/yieldToMain';
@@ -172,9 +173,7 @@ export async function convertTxtToPdf(
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 95 });
   const pdfBytes = await pdfDoc.save();
-  const copy = new Uint8Array(pdfBytes.byteLength);
-  copy.set(pdfBytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
+  const blob = bytesToBlob(pdfBytes, 'application/pdf');
   const baseName = getBaseFileName(file.name);
   const words = raw.trim().split(/\s+/).length;
   const pageCount = pdfDoc.getPageCount();

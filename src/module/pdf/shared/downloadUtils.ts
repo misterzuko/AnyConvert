@@ -1,4 +1,4 @@
-import JSZip from 'jszip';
+import { bundleBuffersToZipBuffer } from '../../archive/shared/archiveCore';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { runWorkerTask } from '../../shared/workerRunner';
 import type { ConvertedArtifact } from '../../types';
@@ -51,18 +51,20 @@ export function downloadBlob(blob: Blob, fileName: string): void {
 
 /**
  * Bundle multiple converted artifacts into a single ZIP Blob (off-main-thread
- * via Web Worker when supported).
+ * via Web Worker when supported, using fflate + automatic STORE for already
+ * compressed file types).
  */
 export async function createZipFromArtifacts(
   artifacts: readonly ConvertedArtifact[],
 ): Promise<Blob> {
+  const items = await Promise.all(
+    artifacts.map(async (artifact) => ({
+      fileName: artifact.fileName,
+      buffer: await readBlobAsArrayBuffer(artifact.blob),
+    })),
+  );
+
   if (typeof Worker !== 'undefined') {
-    const items = await Promise.all(
-      artifacts.map(async (artifact) => ({
-        fileName: artifact.fileName,
-        buffer: await readBlobAsArrayBuffer(artifact.blob),
-      })),
-    );
     const transfer = items.map((item) => item.buffer);
     const zipBuffer = await runWorkerTask<
       {
@@ -77,28 +79,11 @@ export async function createZipFromArtifacts(
         }),
       payload: { kind: 'bundle-zip', items },
       transfer,
-      fallback: async () => {
-        const zip = new JSZip();
-        for (const artifact of artifacts) {
-          zip.file(artifact.fileName, artifact.blob);
-        }
-        return zip.generateAsync({
-          type: 'arraybuffer',
-          compression: 'DEFLATE',
-          compressionOptions: { level: 6 },
-        });
-      },
+      fallback: () => bundleBuffersToZipBuffer(items),
     });
     return new Blob([zipBuffer], { type: 'application/zip' });
   }
 
-  const zip = new JSZip();
-  for (const artifact of artifacts) {
-    zip.file(artifact.fileName, artifact.blob);
-  }
-  return zip.generateAsync({
-    type: 'blob',
-    compression: 'DEFLATE',
-    compressionOptions: { level: 6 },
-  });
+  const zipBuffer = await bundleBuffersToZipBuffer(items);
+  return new Blob([zipBuffer], { type: 'application/zip' });
 }

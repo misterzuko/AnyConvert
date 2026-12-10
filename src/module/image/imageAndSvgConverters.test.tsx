@@ -1,7 +1,15 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/preact';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider } from '../../i18n/useI18n';
+import { ConverterError } from '../types';
 import {
+  avifToJpgModule,
+  avifToPngModule,
+  avifToWebpModule,
+  jpgToAvifModule,
   jpgToPngModule,
   jpgToWebpModule,
+  pngToAvifModule,
   pngToJpgModule,
   pngToWebpModule,
   webpToJpgModule,
@@ -10,7 +18,7 @@ import {
 import { svgToJpgModule, svgToPngModule, svgToWebpModule } from '../svg';
 import { normalizeSvgDocument } from '../svg/shared/svgConverter';
 
-describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
+describe('Raster Image (JPG/PNG/WEBP/AVIF) & SVG converters', () => {
   const originalCreateImageBitmap = globalThis.createImageBitmap;
   const originalImage = globalThis.Image;
   const originalGetContext = HTMLCanvasElement.prototype.getContext;
@@ -62,7 +70,7 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
     vi.restoreAllMocks();
   });
 
-  it('converts across all 6 raster pairs (JPG, PNG, WEBP)', async () => {
+  it('converts across all raster pairs including AVIF to JPG, PNG, and WEBP', async () => {
     const cases = [
       {
         mod: jpgToPngModule,
@@ -77,6 +85,12 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
         expectedMime: 'image/webp',
       },
       {
+        mod: jpgToAvifModule,
+        file: new File(['jpg'], 'photo.jpeg', { type: 'image/jpeg' }),
+        expectedName: 'photo.avif',
+        expectedMime: 'image/avif',
+      },
+      {
         mod: pngToJpgModule,
         file: new File(['png'], 'logo.png', { type: 'image/png' }),
         expectedName: 'logo.jpg',
@@ -87,6 +101,12 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
         file: new File(['png'], 'logo.png', { type: 'image/png' }),
         expectedName: 'logo.webp',
         expectedMime: 'image/webp',
+      },
+      {
+        mod: pngToAvifModule,
+        file: new File(['png'], 'logo.png', { type: 'image/png' }),
+        expectedName: 'logo.avif',
+        expectedMime: 'image/avif',
       },
       {
         mod: webpToJpgModule,
@@ -100,6 +120,24 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
         expectedName: 'banner.png',
         expectedMime: 'image/png',
       },
+      {
+        mod: avifToJpgModule,
+        file: new File(['avif'], 'hero.avif', { type: 'image/avif' }),
+        expectedName: 'hero.jpg',
+        expectedMime: 'image/jpeg',
+      },
+      {
+        mod: avifToPngModule,
+        file: new File(['avif'], 'hero.avif', { type: 'image/avif' }),
+        expectedName: 'hero.png',
+        expectedMime: 'image/png',
+      },
+      {
+        mod: avifToWebpModule,
+        file: new File(['avif'], 'hero.avif', { type: 'image/avif' }),
+        expectedName: 'hero.webp',
+        expectedMime: 'image/webp',
+      },
     ];
 
     for (const item of cases) {
@@ -110,6 +148,41 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
       expect(res.artifacts[0].width).toBe(320);
       expect(res.artifacts[0].height).toBe(180);
     }
+  });
+
+  it('validates AVIF inputs and renders background & quality options in AVIF to JPG UI', async () => {
+    const wrongFile = new File(['png'], 'image.png', { type: 'image/png' });
+    await expect(avifToPngModule.convert(wrongFile)).rejects.toBeInstanceOf(
+      ConverterError,
+    );
+    await expect(
+      avifToWebpModule.convert(new File([], 'empty.avif', { type: 'image/avif' })),
+    ).rejects.toMatchObject({ code: 'EMPTY_FILE' });
+
+    const AvifToJpgView = avifToJpgModule.View;
+    render(
+      <I18nProvider initialLocale="en">
+        <AvifToJpgView />
+      </I18nProvider>,
+    );
+
+    const input = screen.getByTestId('converter-file-input') as HTMLInputElement;
+    expect(input.accept).toBe('.avif,image/avif');
+
+    const avifFile = new File(['avif-bytes'], 'portrait.avif', {
+      type: 'image/avif',
+    });
+    fireEvent.change(input, { target: { files: [avifFile] } });
+
+    expect(screen.getByText('Background color')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Black' }));
+    fireEvent.click(screen.getByTestId('convert-action-button'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('converter-result')).toBeTruthy();
+    });
+
+    expect(screen.getByText('portrait.jpg')).toBeTruthy();
   });
 
   it('normalizes SVG dimensions from viewBox and converts SVG to PNG, JPG, and WEBP', async () => {
@@ -138,5 +211,41 @@ describe('Raster Image (JPG/PNG/WEBP) & SVG converters', () => {
     expect(webpRes.artifacts[0].mimeType).toBe('image/webp');
     expect(webpRes.artifacts[0].width).toBe(120);
     expect(webpRes.artifacts[0].height).toBe(80);
+  });
+
+  it('renders quality option in PNG to AVIF UI and rejects silent PNG fallback when browser lacks AVIF encode', async () => {
+    const PngToAvifView = pngToAvifModule.View;
+    const { unmount } = render(
+      <I18nProvider initialLocale="id">
+        <PngToAvifView />
+      </I18nProvider>,
+    );
+
+    const pngFile = new File(['png'], 'banner.png', { type: 'image/png' });
+    fireEvent.change(screen.getByTestId('converter-file-input'), {
+      target: { files: [pngFile] },
+    });
+
+    expect(screen.getByText('92%')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('convert-action-button'));
+    await waitFor(() => {
+      expect(screen.getByTestId('converter-result')).toBeTruthy();
+    });
+    expect(screen.getByText('banner.avif')).toBeTruthy();
+    unmount();
+
+    HTMLCanvasElement.prototype.toBlob = vi.fn(function (
+      this: HTMLCanvasElement,
+      cb: BlobCallback,
+    ) {
+      // Simulate browsers where canvas.toBlob('image/avif') silently falls back to image/png
+      cb(new Blob(['png-fallback'], { type: 'image/png' }));
+    }) as unknown as typeof HTMLCanvasElement.prototype.toBlob;
+
+    await expect(
+      jpgToAvifModule.convert(
+        new File(['jpg'], 'photo.jpg', { type: 'image/jpeg' }),
+      ),
+    ).rejects.toMatchObject({ code: 'CONVERSION_FAILED' });
   });
 });

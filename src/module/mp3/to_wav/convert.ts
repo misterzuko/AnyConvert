@@ -2,6 +2,7 @@ import { encodePcmToWavBytes } from '../../audio/shared/wavCodec';
 import { isLikelyMp3File } from '../../mp3/to_mp4/convert';
 import { decodeAudioFromArrayBuffer } from '../../mp4/to_mp3/convert';
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import {
   assertFileSizeLimit,
@@ -58,7 +59,7 @@ export async function convertMp3ToWav(
   const channelCount = Math.min(2, audioBuffer.numberOfChannels);
   const channels: Float32Array[] = [];
   for (let ch = 0; ch < channelCount; ch++) {
-    channels.push(new Float32Array(audioBuffer.getChannelData(ch)));
+    channels.push(audioBuffer.getChannelData(ch));
   }
 
   const wavBytes = encodePcmToWavBytes(channels, audioBuffer.sampleRate, {
@@ -69,9 +70,7 @@ export async function convertMp3ToWav(
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 92 });
 
-  const copy = new Uint8Array(wavBytes.byteLength);
-  copy.set(wavBytes);
-  const blob = new Blob([copy.buffer], { type: 'audio/wav' });
+  const blob = bytesToBlob(wavBytes, 'audio/wav');
   const baseName = getBaseFileName(file.name);
 
   onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });

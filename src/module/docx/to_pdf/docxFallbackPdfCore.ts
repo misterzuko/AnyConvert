@@ -1,13 +1,27 @@
-import { PDFDocument, rgb, StandardFonts, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, rgb, type PDFPage } from 'pdf-lib';
 import { createYieldController } from '../../shared/yieldToMain';
-import type { DocxBlock, DocxRun } from '../shared/docxParser';
+import type {
+  DocxAlignment,
+  DocxBlock,
+  DocxPageSetup,
+  DocxRun,
+  DocxTableRow,
+} from '../shared/docxParser';
+import {
+  makeEncodableText,
+  PdfFontResolver,
+  type EmbeddedFontEntry,
+} from './docxFontRegistry';
 
 export type DocxPdfPageSize = 'auto' | 'a4' | 'letter';
 export type DocxPdfQuality = 'standard' | 'high' | 'lossless';
+export type DocxPdfOutputMode = 'vector' | 'visual';
 
 export interface DocxFallbackPdfOptions {
   pageSize?: DocxPdfPageSize;
   preservePageBreaks?: boolean;
+  pageSetup?: DocxPageSetup;
+  preloadedFonts?: Record<string, Uint8Array>;
 }
 
 const PAGE_DIMENSIONS: Record<'a4' | 'letter', [number, number]> = {
@@ -15,134 +29,297 @@ const PAGE_DIMENSIONS: Record<'a4' | 'letter', [number, number]> = {
   letter: [612, 792],
 };
 
-const MARGIN_X = 54;
-const MARGIN_TOP = 56;
-const MARGIN_BOTTOM = 56;
-
-function sanitizeWinAnsi(text: string): string {
-  return text
-    .replace(/\t/g, '    ')
-    .replace(/[\u2018\u2019]/g, "'")
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u2013/g, '-')
-    .replace(/\u2014/g, '--')
-    .replace(/\u2026/g, '...')
-    .replace(/\u2022/g, '*')
-    .replace(/\u00A0/g, ' ')
-    .replace(/[^\x20-\x7E\xA0-\xFF\n]/g, '?');
+interface StyledToken {
+  text: string;
+  isSpace: boolean;
+  isNewline: boolean;
+  entry: EmbeddedFontEntry;
+  fontSize: number;
+  color: ReturnType<typeof rgb>;
+  underline: boolean;
+  strike: boolean;
+  width: number;
 }
 
-function wrapTextToLines(
-  text: string,
-  font: PDFFont,
-  fontSize: number,
-  maxWidth: number,
-): string[] {
-  const safe = sanitizeWinAnsi(text);
-  const paragraphs = safe.split('\n');
-  const lines: string[] = [];
+interface WrappedStyledLine {
+  tokens: StyledToken[];
+  width: number;
+  maxFontSize: number;
+}
 
-  for (const para of paragraphs) {
-    const trimmed = para.trim();
-    if (!trimmed) {
-      lines.push('');
+function hexToPdfRgb(hex: string | undefined, fallback: ReturnType<typeof rgb>) {
+  if (!hex || !/^[0-9A-Fa-f]{6}$/.test(hex)) return fallback;
+  const r = parseInt(hex.slice(0, 2), 16) / 255;
+  const g = parseInt(hex.slice(2, 4), 16) / 255;
+  const b = parseInt(hex.slice(4, 6), 16) / 255;
+  return rgb(r, g, b);
+}
+
+async function wrapRunsToStyledLines(
+  runs: readonly DocxRun[],
+  resolver: PdfFontResolver,
+  defaultFontSize: number,
+  maxWidth: number,
+  defaultColor: ReturnType<typeof rgb>,
+  forceBold = false,
+  forceItalic = false,
+): Promise<WrappedStyledLine[]> {
+  const tokens: StyledToken[] = [];
+
+  for (const run of runs) {
+    if (!run.text) continue;
+    const isCode = Boolean(run.code);
+    const fontFamily = isCode ? 'Courier New' : run.fontFamily;
+    const entry = await resolver.resolveFont(
+      fontFamily,
+      forceBold || run.bold,
+      forceItalic || run.italic,
+    );
+    const fontSize = run.fontSizePt && run.fontSizePt > 4 ? run.fontSizePt : defaultFontSize;
+    const color = run.linkUrl
+      ? rgb(0.15, 0.39, 0.92)
+      : hexToPdfRgb(run.color, defaultColor);
+
+    const safe = makeEncodableText(entry, run.text);
+    const parts = safe.split(/(\n|[ \t]+)/);
+
+    for (const part of parts) {
+      if (!part) continue;
+      if (part === '\n') {
+        tokens.push({
+          text: '',
+          isSpace: false,
+          isNewline: true,
+          entry,
+          fontSize,
+          color,
+          underline: false,
+          strike: false,
+          width: 0,
+        });
+        continue;
+      }
+
+      const isSpace = /^[ \t]+$/.test(part);
+      const normalizedPart = isSpace ? ' ' : part;
+      const width = entry.font.widthOfTextAtSize(normalizedPart, fontSize);
+      tokens.push({
+        text: normalizedPart,
+        isSpace,
+        isNewline: false,
+        entry,
+        fontSize,
+        color,
+        underline: Boolean(run.underline || run.linkUrl),
+        strike: Boolean(run.strike),
+        width,
+      });
+    }
+  }
+
+  const lines: WrappedStyledLine[] = [];
+  let current: StyledToken[] = [];
+  let currentWidth = 0;
+
+  const flushLine = () => {
+    while (current.length > 0 && current[current.length - 1].isSpace) {
+      currentWidth -= current.pop()!.width;
+    }
+    const maxFontSize =
+      current.length > 0
+        ? Math.max(...current.map((t) => t.fontSize))
+        : defaultFontSize;
+    lines.push({
+      tokens: current,
+      width: Math.max(0, currentWidth),
+      maxFontSize,
+    });
+    current = [];
+    currentWidth = 0;
+  };
+
+  for (const token of tokens) {
+    if (token.isNewline) {
+      flushLine();
       continue;
     }
 
-    const words = trimmed.split(/\s+/);
-    let currentLine = '';
+    if (token.isSpace && current.length === 0) {
+      continue;
+    }
 
-    for (const word of words) {
-      const candidate = currentLine ? `${currentLine} ${word}` : word;
-      if (font.widthOfTextAtSize(candidate, fontSize) <= maxWidth) {
-        currentLine = candidate;
-      } else {
-        if (currentLine) {
-          lines.push(currentLine);
-          currentLine = '';
-        }
-        if (font.widthOfTextAtSize(word, fontSize) > maxWidth) {
-          let chunk = '';
-          for (const ch of word) {
-            if (font.widthOfTextAtSize(chunk + ch, fontSize) <= maxWidth) {
-              chunk += ch;
-            } else {
-              if (chunk) lines.push(chunk);
-              chunk = ch;
-            }
-          }
-          currentLine = chunk;
+    if (currentWidth + token.width <= maxWidth) {
+      current.push(token);
+      currentWidth += token.width;
+      continue;
+    }
+
+    if (token.isSpace) {
+      flushLine();
+      continue;
+    }
+
+    if (current.length > 0) {
+      flushLine();
+    }
+
+    // Break an oversized single word across characters
+    if (token.width > maxWidth && maxWidth > 12) {
+      let chunk = '';
+      for (const ch of token.text) {
+        const cand = chunk + ch;
+        const w = token.entry.font.widthOfTextAtSize(cand, token.fontSize);
+        if (w <= maxWidth) {
+          chunk = cand;
         } else {
-          currentLine = word;
+          if (chunk) {
+            const cw = token.entry.font.widthOfTextAtSize(chunk, token.fontSize);
+            lines.push({
+              tokens: [{ ...token, text: chunk, width: cw }],
+              width: cw,
+              maxFontSize: token.fontSize,
+            });
+          }
+          chunk = ch;
         }
       }
+      if (chunk) {
+        const cw = token.entry.font.widthOfTextAtSize(chunk, token.fontSize);
+        current = [{ ...token, text: chunk, width: cw }];
+        currentWidth = cw;
+      }
+    } else {
+      current = [token];
+      currentWidth = token.width;
     }
+  }
 
-    if (currentLine) {
-      lines.push(currentLine);
-    }
+  if (current.length > 0 || lines.length === 0) {
+    flushLine();
   }
 
   return lines;
 }
 
-function runsToPlainText(runs: DocxRun[]): string {
-  return runs.map((r) => r.text).join('');
+function drawStyledLine(
+  page: PDFPage,
+  line: WrappedStyledLine,
+  boxX: number,
+  boxWidth: number,
+  baselineY: number,
+  alignment?: DocxAlignment,
+): void {
+  let cursorX = boxX;
+  if (alignment === 'center') {
+    cursorX = boxX + Math.max(0, (boxWidth - line.width) / 2);
+  } else if (alignment === 'right') {
+    cursorX = boxX + Math.max(0, boxWidth - line.width);
+  }
+
+  for (const tok of line.tokens) {
+    if (tok.text && (!tok.isSpace || tok.underline || tok.strike)) {
+      if (!tok.isSpace) {
+        page.drawText(tok.text, {
+          x: cursorX,
+          y: baselineY,
+          size: tok.fontSize,
+          font: tok.entry.font,
+          color: tok.color,
+        });
+      }
+      if (tok.underline) {
+        page.drawLine({
+          start: { x: cursorX, y: baselineY - 1.5 },
+          end: { x: cursorX + tok.width, y: baselineY - 1.5 },
+          thickness: Math.max(0.5, tok.fontSize * 0.06),
+          color: tok.color,
+        });
+      }
+      if (tok.strike) {
+        page.drawLine({
+          start: { x: cursorX, y: baselineY + tok.fontSize * 0.3 },
+          end: { x: cursorX + tok.width, y: baselineY + tok.fontSize * 0.3 },
+          thickness: Math.max(0.5, tok.fontSize * 0.06),
+          color: tok.color,
+        });
+      }
+    }
+    cursorX += tok.width;
+  }
 }
 
-function choosePrimaryFont(
-  runs: DocxRun[],
-  fonts: {
-    regular: PDFFont;
-    bold: PDFFont;
-    italic: PDFFont;
-    boldItalic: PDFFont;
-    mono: PDFFont;
-  },
-): PDFFont {
-  const nonEmpty = runs.filter((r) => r.text.trim().length > 0);
-  if (nonEmpty.length === 0) return fonts.regular;
-  if (nonEmpty.every((r) => r.code)) return fonts.mono;
-  const allBold = nonEmpty.every((r) => r.bold);
-  const allItalic = nonEmpty.every((r) => r.italic);
-  if (allBold && allItalic) return fonts.boldItalic;
-  if (allBold) return fonts.bold;
-  if (allItalic) return fonts.italic;
-  return fonts.regular;
+function computeTableColWidths(
+  block: Extract<DocxBlock, { type: 'table' }>,
+  contentWidth: number,
+): number[] {
+  if (block.colWidthsPt && block.colWidthsPt.length > 0) {
+    const sum = block.colWidthsPt.reduce((s, w) => s + w, 0) || 1;
+    const scale = contentWidth / sum;
+    return block.colWidthsPt.map((w) => Math.max(24, w * scale));
+  }
+
+  const colCount = Math.max(1, ...block.rows.map((r) => r.length));
+  const rawWeights = new Array<number>(colCount).fill(32);
+  for (const row of block.rows.slice(0, 40)) {
+    for (let c = 0; c < colCount; c++) {
+      const text = (row[c] ?? '').trim();
+      const weight = Math.min(180, Math.max(32, text.length * 5.2 + 18));
+      if (weight > rawWeights[c]) rawWeights[c] = weight;
+    }
+  }
+  const total = rawWeights.reduce((s, w) => s + w, 0) || contentWidth;
+  return rawWeights.map((w) => (w / total) * contentWidth);
 }
 
 /**
- * Pure CPU fallback renderer converting parsed DOCX blocks into PDF bytes via `pdf-lib`.
+ * Pure CPU fallback renderer converting parsed DOCX blocks into PDF bytes via
+ * `pdf-lib` + `@pdf-lib/fontkit` (Unicode support, mixed runs, proportional tables).
  */
 export async function renderDocxBlocksToPdfBytesCore(
   blocks: DocxBlock[],
   options: DocxFallbackPdfOptions = {},
   signal?: AbortSignal,
 ): Promise<{ pdfBytes: Uint8Array; pageCount: number }> {
-  const resolvedPageSize: 'a4' | 'letter' =
-    options.pageSize === 'letter' ? 'letter' : 'a4';
   const preservePageBreaks = options.preservePageBreaks ?? true;
-  const [pageWidth, pageHeight] = PAGE_DIMENSIONS[resolvedPageSize];
-  const contentWidth = pageWidth - MARGIN_X * 2;
+
+  let pageWidth: number;
+  let pageHeight: number;
+  let marginLeft = 54;
+  let marginRight = 54;
+  let marginTop = 56;
+  let marginBottom = 56;
+
+  if (options.pageSize === 'letter') {
+    [pageWidth, pageHeight] = PAGE_DIMENSIONS.letter;
+  } else if (options.pageSize === 'a4') {
+    [pageWidth, pageHeight] = PAGE_DIMENSIONS.a4;
+  } else if (options.pageSetup) {
+    pageWidth = options.pageSetup.widthPt;
+    pageHeight = options.pageSetup.heightPt;
+    marginLeft = Math.max(24, Math.min(110, options.pageSetup.marginsPt.left));
+    marginRight = Math.max(24, Math.min(110, options.pageSetup.marginsPt.right));
+    marginTop = Math.max(24, Math.min(110, options.pageSetup.marginsPt.top));
+    marginBottom = Math.max(24, Math.min(110, options.pageSetup.marginsPt.bottom));
+  } else {
+    [pageWidth, pageHeight] = PAGE_DIMENSIONS.a4;
+  }
+
+  const contentWidth = Math.max(120, pageWidth - marginLeft - marginRight);
 
   const pdfDoc = await PDFDocument.create();
-  const fonts = {
-    regular: await pdfDoc.embedFont(StandardFonts.Helvetica),
-    bold: await pdfDoc.embedFont(StandardFonts.HelveticaBold),
-    italic: await pdfDoc.embedFont(StandardFonts.HelveticaOblique),
-    boldItalic: await pdfDoc.embedFont(StandardFonts.HelveticaBoldOblique),
-    mono: await pdfDoc.embedFont(StandardFonts.Courier),
-  };
+  const resolver = new PdfFontResolver(pdfDoc, options.preloadedFonts);
 
   let page: PDFPage = pdfDoc.addPage([pageWidth, pageHeight]);
-  let cursorY = pageHeight - MARGIN_TOP;
+  let cursorY = pageHeight - marginTop;
   let orderedCounter = 0;
 
-  const ensureSpace = (neededHeight: number) => {
-    if (cursorY - neededHeight < MARGIN_BOTTOM) {
+  const ensureSpace = (neededHeight: number): boolean => {
+    if (cursorY - neededHeight < marginBottom) {
       page = pdfDoc.addPage([pageWidth, pageHeight]);
-      cursorY = pageHeight - MARGIN_TOP;
+      cursorY = pageHeight - marginTop;
+      return true;
     }
+    return false;
   };
 
   const textColor = rgb(0.1, 0.13, 0.19);
@@ -157,9 +334,9 @@ export async function renderDocxBlocksToPdfBytesCore(
     }
 
     if (block.type === 'page-break') {
-      if (preservePageBreaks && cursorY < pageHeight - MARGIN_TOP) {
+      if (preservePageBreaks && cursorY < pageHeight - marginTop) {
         page = pdfDoc.addPage([pageWidth, pageHeight]);
-        cursorY = pageHeight - MARGIN_TOP;
+        cursorY = pageHeight - marginTop;
       }
       await yieldIfNeeded();
       continue;
@@ -174,91 +351,103 @@ export async function renderDocxBlocksToPdfBytesCore(
         5: 11,
         6: 10.5,
       };
-      const fontSize = sizeMap[block.level] ?? 12;
-      const lineHeight = fontSize * 1.35;
-      const lines = wrapTextToLines(
-        runsToPlainText(block.runs),
-        fonts.bold,
-        fontSize,
+      const baseSize = sizeMap[block.level] ?? 12;
+      const lines = await wrapRunsToStyledLines(
+        block.runs,
+        resolver,
+        baseSize,
         contentWidth,
+        textColor,
+        true,
       );
 
-      cursorY -= block.level === 1 ? 4 : 8;
+      cursorY -= block.spaceBeforePt ?? (block.level === 1 ? 4 : 8);
       for (const line of lines) {
-        ensureSpace(lineHeight);
-        if (line) {
-          page.drawText(line, {
-            x: MARGIN_X,
-            y: cursorY - fontSize,
-            size: fontSize,
-            font: fonts.bold,
-            color: textColor,
-          });
-        }
-        cursorY -= lineHeight;
+        const lh = line.maxFontSize * 1.35;
+        ensureSpace(lh);
+        drawStyledLine(
+          page,
+          line,
+          marginLeft,
+          contentWidth,
+          cursorY - line.maxFontSize,
+          block.alignment,
+        );
+        cursorY -= lh;
       }
-      cursorY -= 6;
+      cursorY -= block.spaceAfterPt ?? 6;
       await yieldIfNeeded();
       continue;
     }
 
     if (block.type === 'paragraph') {
-      const fontSize = 10.5;
-      const lineHeight = 15.5;
-      const font = choosePrimaryFont(block.runs, fonts);
-      const lines = wrapTextToLines(
-        runsToPlainText(block.runs),
-        font,
-        fontSize,
-        contentWidth,
+      const baseSize = 10.5;
+      const leftIndent = Math.min(contentWidth * 0.4, block.leftIndentPt ?? 0);
+      const availW = Math.max(40, contentWidth - leftIndent);
+      const lines = await wrapRunsToStyledLines(
+        block.runs,
+        resolver,
+        baseSize,
+        availW,
+        textColor,
       );
-      for (const line of lines) {
-        ensureSpace(lineHeight);
-        if (line) {
-          page.drawText(line, {
-            x: MARGIN_X,
-            y: cursorY - fontSize,
-            size: fontSize,
-            font,
-            color: textColor,
-          });
-        }
-        cursorY -= lineHeight;
+
+      cursorY -= block.spaceBeforePt ?? 0;
+      const lineMult = block.lineSpacingMultiplier
+        ? Math.max(1.15, Math.min(2, block.lineSpacingMultiplier * 1.25))
+        : 1.45;
+
+      for (let idx = 0; idx < lines.length; idx++) {
+        const line = lines[idx];
+        const firstIndent = idx === 0 ? (block.firstLineIndentPt ?? 0) : 0;
+        const lh = line.maxFontSize * lineMult;
+        ensureSpace(lh);
+        drawStyledLine(
+          page,
+          line,
+          marginLeft + leftIndent + firstIndent,
+          availW - firstIndent,
+          cursorY - line.maxFontSize,
+          block.alignment,
+        );
+        cursorY -= lh;
       }
-      cursorY -= 7;
+      cursorY -= block.spaceAfterPt ?? 7;
       await yieldIfNeeded();
       continue;
     }
 
     if (block.type === 'blockquote') {
-      const fontSize = 10.5;
-      const lineHeight = 15.5;
+      const baseSize = 10.5;
       const indent = 16;
-      const lines = wrapTextToLines(
-        runsToPlainText(block.runs),
-        fonts.italic,
-        fontSize,
+      const lines = await wrapRunsToStyledLines(
+        block.runs,
+        resolver,
+        baseSize,
         contentWidth - indent,
+        mutedColor,
+        false,
+        true,
       );
       for (const line of lines) {
-        ensureSpace(lineHeight);
+        const lh = line.maxFontSize * 1.45;
+        ensureSpace(lh);
         page.drawRectangle({
-          x: MARGIN_X + 4,
-          y: cursorY - lineHeight + 2,
+          x: marginLeft + 4,
+          y: cursorY - lh + 2,
           width: 2.5,
-          height: lineHeight,
+          height: lh,
           color: accentColor,
         });
-        if (line) {
-          page.drawText(line, {
-            x: MARGIN_X + indent,
-            y: cursorY - fontSize,
-            size: fontSize,
-            font: fonts.italic,
-            color: mutedColor,
-          });
-        }
-        cursorY -= lineHeight;
+        drawStyledLine(
+          page,
+          line,
+          marginLeft + indent,
+          contentWidth - indent,
+          cursorY - line.maxFontSize,
+          block.alignment,
+        );
+        cursorY -= lh;
       }
       cursorY -= 7;
       await yieldIfNeeded();
@@ -266,40 +455,43 @@ export async function renderDocxBlocksToPdfBytesCore(
     }
 
     if (block.type === 'list-item') {
-      const fontSize = 10.5;
-      const lineHeight = 15.5;
+      const baseSize = 10.5;
       const indent = 14 + block.level * 14;
-      const marker = block.ordered ? `${++orderedCounter}.` : '-';
-      const font = choosePrimaryFont(block.runs, fonts);
-      const lines = wrapTextToLines(
-        runsToPlainText(block.runs),
-        font,
-        fontSize,
-        contentWidth - indent - 14,
+      const marker = block.ordered ? `${++orderedCounter}.` : '•';
+      const markerEntry = await resolver.resolveFont(undefined, true, false);
+      const safeMarker = makeEncodableText(markerEntry, marker);
+      const availW = Math.max(40, contentWidth - indent - 14);
+      const lines = await wrapRunsToStyledLines(
+        block.runs,
+        resolver,
+        baseSize,
+        availW,
+        textColor,
       );
 
-      lines.forEach((line, idx) => {
-        ensureSpace(lineHeight);
+      for (let idx = 0; idx < lines.length; idx++) {
+        const line = lines[idx];
+        const lh = line.maxFontSize * 1.45;
+        ensureSpace(lh);
         if (idx === 0) {
-          page.drawText(marker, {
-            x: MARGIN_X + indent - 10,
-            y: cursorY - fontSize,
-            size: fontSize,
-            font: fonts.bold,
+          page.drawText(safeMarker, {
+            x: marginLeft + indent - 10,
+            y: cursorY - line.maxFontSize,
+            size: baseSize,
+            font: markerEntry.font,
             color: textColor,
           });
         }
-        if (line) {
-          page.drawText(line, {
-            x: MARGIN_X + indent + 4,
-            y: cursorY - fontSize,
-            size: fontSize,
-            font,
-            color: textColor,
-          });
-        }
-        cursorY -= lineHeight;
-      });
+        drawStyledLine(
+          page,
+          line,
+          marginLeft + indent + 4,
+          availW,
+          cursorY - line.maxFontSize,
+          block.alignment,
+        );
+        cursorY -= lh;
+      }
       cursorY -= 3;
       await yieldIfNeeded();
       continue;
@@ -307,55 +499,131 @@ export async function renderDocxBlocksToPdfBytesCore(
 
     if (block.type === 'table') {
       const fontSize = 9.5;
-      const lineHeight = 13.5;
       const cellPad = 5;
-      const colCount = Math.max(1, ...block.rows.map((r) => r.length));
-      const colWidth = contentWidth / colCount;
+      const colWidths = computeTableColWidths(block, contentWidth);
 
-      for (let rowIdx = 0; rowIdx < block.rows.length; rowIdx++) {
-        const row = block.rows[rowIdx];
-        const cellFont = rowIdx === 0 ? fonts.bold : fonts.regular;
-        const wrappedCells = Array.from({ length: colCount }, (_, colIdx) =>
-          wrapTextToLines(
-            row[colIdx] ?? '',
-            cellFont,
-            fontSize,
-            Math.max(20, colWidth - cellPad * 2),
-          ),
+      const structuredRows: DocxTableRow[] =
+        block.structuredRows && block.structuredRows.length > 0
+          ? block.structuredRows
+          : block.rows.map((r, rIdx) => ({
+              isHeader: rIdx === 0,
+              cells: r.map((text) => ({
+                paragraphs: [{ runs: [{ text }] }],
+                isHeader: rIdx === 0,
+              })),
+            }));
+
+      const headerRows = structuredRows.filter((r) => r.isHeader);
+
+      const renderStructuredRow = async (
+        row: DocxTableRow,
+        rowIdx: number,
+        allowPageRepeat: boolean,
+      ) => {
+        const cellEntries: Array<{
+          x: number;
+          w: number;
+          bgHex?: string;
+          skipDraw: boolean;
+          wrappedParas: WrappedStyledLine[][];
+          totalHeight: number;
+        }> = [];
+
+        let colIdx = 0;
+        for (const cell of row.cells) {
+          const span = Math.max(1, cell.colSpan ?? 1);
+          const cellW = colWidths
+            .slice(colIdx, colIdx + span)
+            .reduce((s, w) => s + w, 0) || colWidths[colIdx] || 40;
+          const cellX =
+            marginLeft + colWidths.slice(0, colIdx).reduce((s, w) => s + w, 0);
+
+          const innerW = Math.max(16, cellW - cellPad * 2);
+          const wrappedParas: WrappedStyledLine[][] = [];
+          let contentH = 0;
+
+          if (!cell.vMergedContinuation) {
+            for (const para of cell.paragraphs) {
+              const lines = await wrapRunsToStyledLines(
+                para.runs,
+                resolver,
+                fontSize,
+                innerW,
+                textColor,
+                Boolean(row.isHeader || cell.isHeader),
+              );
+              wrappedParas.push(lines);
+              for (const line of lines) {
+                contentH += line.maxFontSize * 1.35;
+              }
+            }
+          }
+
+          const totalH = Math.max(fontSize * 1.35 + cellPad * 2, contentH + cellPad * 2);
+          cellEntries.push({
+            x: cellX,
+            w: cellW,
+            bgHex: cell.backgroundColor,
+            skipDraw: Boolean(cell.vMergedContinuation),
+            wrappedParas,
+            totalHeight: totalH,
+          });
+          colIdx += span;
+        }
+
+        const rowHeight = Math.max(
+          fontSize * 1.35 + cellPad * 2,
+          ...cellEntries.map((c) => c.totalHeight),
         );
-        const maxLines = Math.max(1, ...wrappedCells.map((c) => c.length));
-        const rowHeight = maxLines * lineHeight + cellPad * 2;
 
-        ensureSpace(rowHeight);
+        const brokePage = ensureSpace(rowHeight);
+        if (brokePage && allowPageRepeat && !row.isHeader && headerRows.length > 0) {
+          for (let hIdx = 0; hIdx < headerRows.length; hIdx++) {
+            await renderStructuredRow(headerRows[hIdx], hIdx, false);
+          }
+        }
 
         const rowBottomY = cursorY - rowHeight;
-        for (let colIdx = 0; colIdx < colCount; colIdx++) {
-          const cellX = MARGIN_X + colIdx * colWidth;
+        for (const entry of cellEntries) {
+          const fillColor = entry.bgHex
+            ? hexToPdfRgb(entry.bgHex, rgb(0.95, 0.96, 0.99))
+            : row.isHeader || rowIdx === 0
+              ? rgb(0.95, 0.96, 0.99)
+              : undefined;
+
           page.drawRectangle({
-            x: cellX,
+            x: entry.x,
             y: rowBottomY,
-            width: colWidth,
+            width: entry.w,
             height: rowHeight,
             borderColor,
             borderWidth: 0.75,
-            color: rowIdx === 0 ? rgb(0.95, 0.96, 0.99) : undefined,
+            color: fillColor,
           });
 
-          const cellLines = wrappedCells[colIdx];
-          cellLines.forEach((line, lineIdx) => {
-            if (line) {
-              page.drawText(line, {
-                x: cellX + cellPad,
-                y: cursorY - cellPad - fontSize - lineIdx * lineHeight,
-                size: fontSize,
-                font: cellFont,
-                color: textColor,
-              });
+          if (!entry.skipDraw) {
+            let lineCursorY = cursorY - cellPad;
+            for (const paraLines of entry.wrappedParas) {
+              for (const line of paraLines) {
+                const lh = line.maxFontSize * 1.35;
+                drawStyledLine(
+                  page,
+                  line,
+                  entry.x + cellPad,
+                  Math.max(12, entry.w - cellPad * 2),
+                  lineCursorY - line.maxFontSize,
+                );
+                lineCursorY -= lh;
+              }
             }
-          });
+          }
         }
 
         cursorY = rowBottomY;
+      };
+
+      for (let rowIdx = 0; rowIdx < structuredRows.length; rowIdx++) {
+        await renderStructuredRow(structuredRows[rowIdx], rowIdx, true);
         await yieldIfNeeded();
       }
       cursorY -= 10;

@@ -8,6 +8,7 @@ export type SourceCategory =
   | 'jpg'
   | 'png'
   | 'webp'
+  | 'avif'
   | 'md'
   | 'txt'
   | 'csv'
@@ -33,12 +34,20 @@ export type ConverterToolId =
   | 'pptx-to-pdf'
   | 'pptx-to-jpg'
   | 'pptx-to-png'
+  | 'jpg-to-pdf'
   | 'jpg-to-png'
   | 'jpg-to-webp'
+  | 'jpg-to-avif'
+  | 'png-to-pdf'
   | 'png-to-jpg'
   | 'png-to-webp'
+  | 'png-to-avif'
   | 'webp-to-png'
   | 'webp-to-jpg'
+  | 'avif-to-pdf'
+  | 'avif-to-jpg'
+  | 'avif-to-png'
+  | 'avif-to-webp'
   | 'md-to-txt'
   | 'txt-to-md'
   | 'txt-to-pdf'
@@ -109,8 +118,17 @@ export interface TranslationDictionary {
     dropzoneHint: string;
     dropzoneTitleFormat: string;
     dropzoneHintFormat: string;
+    dropzoneTitleMultipleFormat: string;
+    dropzoneHintMultipleFormat: string;
     changeFile: string;
+    addMoreFiles: string;
     removeFile: string;
+    clearAllFiles: string;
+    filesSelectedCount: string;
+    fileSelectedSingle: string;
+    moveUpAriaLabel: string;
+    moveDownAriaLabel: string;
+    removeFileAriaLabel: string;
     convertButton: string;
     converting: string;
     loadingDocument: string;
@@ -141,10 +159,21 @@ export interface TranslationDictionary {
     pageSizeLabel: string;
     pageSizeAuto: string;
     pageSizeMatchSlide: string;
+    pageSizeMatchImage: string;
+    scanModeLabel: string;
+    scanModeNormal: string;
+    scanModeBwScanner: string;
+    scanModeNormalHint: string;
+    scanModeBwScannerHint: string;
     renderQualityLabel: string;
     qualityStandard: string;
     qualityHigh: string;
     qualityLossless: string;
+    outputModeLabel: string;
+    outputModeVector: string;
+    outputModeVisual: string;
+    outputModeVectorHint: string;
+    outputModeVisualHint: string;
     bitrateLabel: string;
     resolutionLabel: string;
     keepLinksLabel: string;
@@ -185,6 +214,12 @@ export interface TranslationDictionary {
     sample32Float: string;
     passwordOptionalLabel: string;
     passwordPlaceholder: string;
+    rarStoreNotice: string;
+    mergeOutputLabel: string;
+    mergeOutputMerged: string;
+    mergeOutputSeparate: string;
+    mergeOutputMergedHint: string;
+    mergeOutputSeparateHint: string;
     noTextWarning: string;
     cancelButton: string;
     cancelConfirmTitle: string;
@@ -203,6 +238,24 @@ export interface TranslationDictionary {
       conversionFailed: string;
       genericFailed: string;
     };
+  };
+  pwa: {
+    offlineTitle: string;
+    offlineSubtitle: string;
+    updateAvailableTitle: string;
+    updateAvailableSubtitle: string;
+    updateNowButton: string;
+    updatingButton: string;
+    installTitle: string;
+    installSubtitle: string;
+    installSubtitleCaching: string;
+    installSubtitleReady: string;
+    installIosSubtitle: string;
+    installButton: string;
+    installingButton: string;
+    installNavbarLabel: string;
+    offlineReadyTitle: string;
+    offlineReadySubtitle: string;
   };
   footer: {
     privacyNote: string;

@@ -1,4 +1,5 @@
 import JSZip from 'jszip';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_DOCUMENT_FILE_BYTES } from '../../shared/limits';
 import { throwIfAborted } from '../../shared/yieldToMain';
@@ -200,6 +201,8 @@ export interface ParsedPresentation {
   widthPt: number;
   heightPt: number;
   slides: ParsedSlide[];
+  /** Release any Blob object URLs created for embedded media assets. */
+  cleanup?: () => void;
 }
 
 type RelsMap = Record<string, string>;
@@ -317,16 +320,12 @@ function detectImageMime(path: string, bytes: Uint8Array): string | null {
   return null;
 }
 
-function bytesToBase64(bytes: Uint8Array): string {
-  const chunkSize = 0x8000;
+export function bytesToBase64(bytes: Uint8Array): string {
+  const chunkSize = 0x4000;
   const parts: string[] = [];
   for (let i = 0; i < bytes.length; i += chunkSize) {
     const slice = bytes.subarray(i, Math.min(bytes.length, i + chunkSize));
-    let binary = '';
-    for (let j = 0; j < slice.length; j++) {
-      binary += String.fromCharCode(slice[j]);
-    }
-    parts.push(binary);
+    parts.push(String.fromCharCode(...slice));
   }
   return btoa(parts.join(''));
 }
@@ -354,7 +353,10 @@ async function loadMediaAsset(
     cache.set(path, null);
     return null;
   }
-  const dataUrl = `data:${mime};base64,${bytesToBase64(raw)}`;
+  const dataUrl =
+    typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+      ? URL.createObjectURL(bytesToBlob(raw, mime))
+      : `data:${mime};base64,${bytesToBase64(raw)}`;
   const asset: MediaAsset = { dataUrl, mimeType: mime, bytes: raw };
   cache.set(path, asset);
   return asset;
@@ -1722,7 +1724,7 @@ export async function parsePptxFile(
   signal?: AbortSignal,
 ): Promise<ParsedPresentation> {
   if (!isLikelyPptxFile(file)) {
-    throw new ConverterError('INVALID_FILE_TYPE', 'Please upload a valid .pptx file.');
+    throw new ConverterError('INVALID_FILE_TYPE', 'Please select a valid .pptx file.');
   }
   assertFileSizeLimit(file, MAX_DOCUMENT_FILE_BYTES);
   throwIfAborted(signal);
@@ -1731,7 +1733,7 @@ export async function parsePptxFile(
   throwIfAborted(signal);
 
   if (buffer.byteLength === 0) {
-    throw new ConverterError('EMPTY_FILE', 'The uploaded PPTX file is empty.');
+    throw new ConverterError('EMPTY_FILE', 'The selected PPTX file is empty.');
   }
 
   let zip: JSZip;
@@ -1874,6 +1876,17 @@ export async function parsePptxFile(
     throw new ConverterError('EMPTY_FILE', 'No readable slides were found in this PPTX file.');
   }
 
+  const cleanup = () => {
+    if (typeof URL === 'undefined' || typeof URL.revokeObjectURL !== 'function') {
+      return;
+    }
+    for (const asset of mediaCache.values()) {
+      if (asset?.dataUrl.startsWith('blob:')) {
+        URL.revokeObjectURL(asset.dataUrl);
+      }
+    }
+  };
+
   return {
     slideCount: slides.length,
     widthPx,
@@ -1881,5 +1894,6 @@ export async function parsePptxFile(
     widthPt,
     heightPt,
     slides,
+    cleanup,
   };
 }

@@ -1,7 +1,8 @@
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { assertFileSizeLimit, MAX_MEDIA_FILE_BYTES } from '../../shared/limits';
-import { throwIfAborted, yieldToMain } from '../../shared/yieldToMain';
+import { throwIfAborted } from '../../shared/yieldToMain';
 import {
   ConverterError,
   type ConversionResult,
@@ -150,8 +151,6 @@ export async function convertMp4ToWebp(
       await waitForVideoEvent(video, 'seeked', signal);
       ctx.drawImage(video, 0, 0, targetWidth, targetHeight);
       const frameBytes = await canvasToWebpBytes(canvas, quality);
-      const copy = new Uint8Array(frameBytes.byteLength);
-      copy.set(frameBytes);
 
       onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });
       return {
@@ -159,7 +158,7 @@ export async function convertMp4ToWebp(
           {
             fileName: `${baseName}.webp`,
             mimeType: 'image/webp',
-            blob: new Blob([copy.buffer], { type: 'image/webp' }),
+            blob: bytesToBlob(frameBytes, 'image/webp'),
             width: targetWidth,
             height: targetHeight,
           },
@@ -191,7 +190,6 @@ export async function convertMp4ToWebp(
         total: frameCount,
         percent: Math.round(15 + ((i + 1) / frameCount) * 75),
       });
-      await yieldToMain();
     }
 
     throwIfAborted(signal);
@@ -208,8 +206,6 @@ export async function convertMp4ToWebp(
       targetHeight,
       0,
     );
-    const copy = new Uint8Array(animatedBytes.byteLength);
-    copy.set(animatedBytes);
 
     onProgress?.({
       phase: 'finalizing',
@@ -223,7 +219,7 @@ export async function convertMp4ToWebp(
         {
           fileName: `${baseName}.webp`,
           mimeType: 'image/webp',
-          blob: new Blob([copy.buffer], { type: 'image/webp' }),
+          blob: bytesToBlob(animatedBytes, 'image/webp'),
           width: targetWidth,
           height: targetHeight,
         },

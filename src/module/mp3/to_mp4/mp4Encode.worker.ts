@@ -1,3 +1,4 @@
+import { toOwnedArrayBuffer } from '../../shared/bufferUtils';
 import type { WorkerOutboundMessage } from '../../shared/workerRunner';
 import { ConverterError, type ConversionProgress } from '../../types';
 import { encodeMediaWithWebCodecsCore } from './mp4EncodeCore';
@@ -66,19 +67,18 @@ self.onmessage = async (event: MessageEvent<Mp4EncodeWorkerRequest>) => {
           });
           return;
         }
-        const copy = new Uint8Array(mp4Bytes.byteLength);
-        copy.set(mp4Bytes);
+        const outBuffer = toOwnedArrayBuffer(mp4Bytes);
         post(
           {
             type: 'result',
             payload: {
-              buffer: copy.buffer,
+              buffer: outBuffer,
               durationSeconds: req.durationSeconds,
               width: req.width,
               height: req.height,
             },
           },
-          [copy.buffer],
+          [outBuffer],
         );
       } finally {
         req.coverBitmap.close();
@@ -90,17 +90,16 @@ self.onmessage = async (event: MessageEvent<Mp4EncodeWorkerRequest>) => {
       const { mp4Bytes, durationSeconds } = muxMp3IntoIsoBmff(
         new Uint8Array(req.mp3Buffer),
       );
-      const copy = new Uint8Array(mp4Bytes.byteLength);
-      copy.set(mp4Bytes);
+      const outBuffer = toOwnedArrayBuffer(mp4Bytes);
       post(
         {
           type: 'result',
           payload: {
-            buffer: copy.buffer,
+            buffer: outBuffer,
             durationSeconds,
           },
         },
-        [copy.buffer],
+        [outBuffer],
       );
     }
   } catch (error) {

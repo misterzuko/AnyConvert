@@ -1,3 +1,4 @@
+import { toOwnedArrayBuffer } from '../../shared/bufferUtils';
 import type { WorkerOutboundMessage } from '../../shared/workerRunner';
 import { ConverterError, type ConversionProgress } from '../../types';
 import { encodePcmToMp3Bytes, type Mp3Bitrate } from './mp3EncodeCore';
@@ -29,9 +30,8 @@ self.onmessage = async (event: MessageEvent<Mp3EncodeWorkerRequest>) => {
       bitrate,
       (progress: ConversionProgress) => post({ type: 'progress', progress }),
     );
-    const outCopy = new Uint8Array(mp3Bytes.byteLength);
-    outCopy.set(mp3Bytes);
-    post({ type: 'result', payload: outCopy.buffer }, [outCopy.buffer]);
+    const outBuffer = toOwnedArrayBuffer(mp3Bytes);
+    post({ type: 'result', payload: outBuffer }, [outBuffer]);
   } catch (error) {
     if (error instanceof ConverterError) {
       post({ type: 'error', code: error.code, message: error.message });

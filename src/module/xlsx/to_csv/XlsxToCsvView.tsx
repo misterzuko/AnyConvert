@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import {
   type CsvOutputDelimiter,
@@ -26,10 +27,26 @@ export function XlsxToCsvView(_props: ConverterModuleViewProps) {
       accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
       extensionsHint=".xlsx"
       validateFile={isLikelyXlsxFile}
+      multiple
       onConvert={(file, onProgress, signal) =>
         convertXlsxToCsv(
           file,
           { delimiter, exportAllSheets },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal) =>
+        runSequentialBatch(
+          files,
+          'csv',
+          (file, prog, sig) =>
+            convertXlsxToCsv(
+              file,
+              { delimiter, exportAllSheets },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

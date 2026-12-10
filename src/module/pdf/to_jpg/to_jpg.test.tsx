@@ -103,7 +103,7 @@ describe('module/pdf/to_jpg', () => {
       );
 
       expect(screen.getByTestId('upload-file-button').textContent).toContain(
-        'Upload File',
+        'Pilih File',
       );
 
       const fileInput = screen.getByTestId(

@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'preact/hooks';
 import { AlertTriangle, Loader2, XCircle } from 'lucide-preact';
 import { useI18n } from '../../i18n/useI18n';
 import type { ConversionProgress } from '../types';
@@ -13,8 +14,8 @@ export interface ConversionProgressPanelProps {
 }
 
 /**
- * Shared progress bar with explicit Cancel button and inline confirmation
- * prompt before terminating an active conversion worker.
+ * Shared progress bar with explicit Cancel button and heuristic-guided
+ * confirmation prompt (safe-default focus, progress status, soft Claymorphism).
  */
 export function ConversionProgressPanel({
   progress,
@@ -25,6 +26,19 @@ export function ConversionProgressPanel({
   onDismissCancel,
 }: ConversionProgressPanelProps) {
   const { t } = useI18n();
+  const keepButtonRef = useRef<HTMLButtonElement>(null);
+  const isConfirmOpen = cancelConfirmMode !== 'none';
+
+  useEffect(() => {
+    if (isConfirmOpen) {
+      keepButtonRef.current?.focus();
+    }
+  }, [isConfirmOpen]);
+
+  const confirmBodyText = t.converter.cancelConfirmBody.replace(
+    '{percent}',
+    String(progress.percent),
+  );
 
   return (
     <div
@@ -41,15 +55,17 @@ export function ConversionProgressPanel({
         </span>
         <div className="flex shrink-0 items-center gap-2.5">
           <span>{progress.percent}%</span>
-          <button
-            type="button"
-            onClick={onRequestCancel}
-            data-testid="cancel-convert-button"
-            className="clay-pill clay-focus inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-red-600"
-          >
-            <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{t.converter.cancelButton}</span>
-          </button>
+          {!isConfirmOpen ? (
+            <button
+              type="button"
+              onClick={onRequestCancel}
+              data-testid="cancel-convert-button"
+              className="clay-pill clay-focus inline-flex cursor-pointer items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold text-slate-600 hover:text-red-700"
+            >
+              <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{t.converter.cancelButton}</span>
+            </button>
+          ) : null}
         </div>
       </div>
 
@@ -67,13 +83,13 @@ export function ConversionProgressPanel({
         />
       </div>
 
-      {cancelConfirmMode !== 'none' ? (
+      {isConfirmOpen ? (
         <div
           role="alertdialog"
           aria-labelledby="cancel-confirm-title"
           aria-describedby="cancel-confirm-body"
           data-testid="cancel-confirm-dialog"
-          className="clay-tile flex flex-wrap items-center justify-between gap-2.5 border border-amber-200/80 bg-amber-50/75 px-3.5 py-2.5 text-xs"
+          className="clay-tile flex flex-wrap items-center justify-between gap-3 border-amber-200/70 bg-amber-50/60 px-3.5 py-3 text-xs"
         >
           <div className="flex min-w-0 items-start gap-2">
             <AlertTriangle
@@ -88,17 +104,18 @@ export function ConversionProgressPanel({
                 {t.converter.cancelConfirmTitle}
               </p>
               <p id="cancel-confirm-body" className="text-slate-600">
-                {t.converter.cancelConfirmBody}
+                {confirmBodyText}
               </p>
             </div>
           </div>
 
           <div className="flex shrink-0 items-center gap-2">
             <button
+              ref={keepButtonRef}
               type="button"
               onClick={onDismissCancel}
               data-testid="cancel-confirm-keep"
-              className="clay-pill clay-focus cursor-pointer px-3 py-1.5 text-[11px] font-semibold text-slate-700 hover:text-slate-900"
+              className="clay-pill clay-pill-active clay-focus cursor-pointer px-3 py-1.5 text-[11px] font-semibold"
             >
               {t.converter.cancelConfirmNo}
             </button>
@@ -106,7 +123,7 @@ export function ConversionProgressPanel({
               type="button"
               onClick={onConfirmCancel}
               data-testid="cancel-confirm-abort"
-              className="clay-pill clay-focus cursor-pointer bg-red-600 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-red-700"
+              className="clay-pill clay-pill-danger clay-focus cursor-pointer px-3 py-1.5 text-[11px] font-semibold"
             >
               {t.converter.cancelConfirmYes}
             </button>

@@ -1,6 +1,14 @@
-# AnyConvert
+<div align="center">
 
-**[AnyConvert](https://anyconvery.my.id)** is a client-side file converter web application that runs **100% locally in your browser**.
+<h1>AnyConvert</h1>
+
+<p>
+  <strong><a href="https://anyconvert.my.id">AnyConvert</a></strong> is a client-side file converter web application that runs <strong>100% locally in your browser</strong>.
+</p>
+
+</div>
+
+---
 
 ## Why AnyConvert?
 
@@ -11,16 +19,16 @@ Most online file converters process files on remote servers, which raises privac
 - **Fast & Local:** All processing runs directly in the browser using Web APIs and Web Workers.
 - **Lightweight & Bilingual:** Minimalist Light Claymorphism interface.
 
-## Development Status
+## Supported Converters
 
-This project is currently in **active development**. Several converters are already ready to use, while others are marked as *Coming Soon*. More file formats and conversion capabilities will continue to be added in future updates.
+This project is in **active development**, and all converters listed below are ready to use directly in your browser. More file formats and conversion capabilities will continue to be added in future updates.
 
-| Category | Available Now | Coming Soon |
-| :--- | :--- | :--- |
-| **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `MD <-> TXT` | `TXT -> PDF / DOCS`, `CSV -> PDF` |
-| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `SVG -> PNG / JPG / WEBP` | - |
-| **Audio & Video** | `MP3 -> MP4`, `MP4 -> MP3` | `MP3 -> WAV`, `MP4 -> WEBP` |
-| **Archives** | `ZIP <-> TAR` | `ZIP -> RAR`, `RAR -> ZIP / TAR`, `TAR -> RAR` |
+| Category | Available Converters |
+| :--- | :--- |
+| **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `XLSX -> CSV / PDF`, `PPTX -> PDF / JPG / PNG`, `MD <-> TXT`, `TXT -> PDF / DOCS`, `CSV -> XLSX / PDF` |
+| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `JPG / PNG <-> AVIF`, `JPG / PNG / AVIF -> PDF`, `AVIF -> WEBP`, `SVG -> PNG / JPG / WEBP` |
+| **Audio & Video** | `MP3 -> MP4 / WAV`, `MP4 -> MP3 / WEBP`, `WAV -> MP3` |
+| **Archives** | `ZIP <-> TAR`, `ZIP <-> RAR`, `TAR <-> RAR` |
 
 ## Tech Stack
 
@@ -60,10 +68,16 @@ npm run build    # Type-check and build production bundle to dist/
 
 ## Contributing
 
-Contributions and collaborations are very welcome. You are free to reuse this project or build and extend directly from this repository. Feel free to open an issue or submit a pull request if you would like to collaborate.
+Contributions and collaborations are very welcome. You are free to reuse this project or build and extend directly from this repository. Feel free to open an issue or submit a pull request if you would like to collaborate. See the [CONTRIBUTING](./CONTRIBUTING.md) file for details.
 
 ## License
 
 This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)**. See the [LICENSE](./LICENSE) file for details.
-##
-Build by **[misterzuko](https://github.com/misterzuko)** :v
+
+---
+
+<div align="center">
+
+Built by **[misterzuko](https://github.com/misterzuko)** :v
+
+</div>

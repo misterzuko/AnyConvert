@@ -49,7 +49,54 @@ function formatRuns(runs: DocxRun[]): string {
   return runs.map(formatRunToMarkdown).join('').trim();
 }
 
-function formatTable(rows: string[][]): string {
+function formatTable(
+  block: Extract<DocxBlock, { type: 'table' }>,
+): string {
+  const structured = block.structuredRows;
+  if (structured && structured.length > 0) {
+    const colCount = Math.max(
+      1,
+      ...structured.map((r) =>
+        r.cells.reduce((sum, c) => sum + (c.colSpan ?? 1), 0),
+      ),
+    );
+
+    const normalizeStructuredRow = (
+      row: (typeof structured)[number],
+    ): string[] => {
+      const cells: string[] = [];
+      for (const cell of row.cells) {
+        if (cell.vMergedContinuation) {
+          cells.push('');
+        } else {
+          const formatted = cell.paragraphs
+            .map((p) => formatRuns(p.runs))
+            .filter((s) => s.trim().length > 0)
+            .join(' ')
+            .replace(/\|/g, '\\|')
+            .replace(/\n/g, ' ')
+            .trim();
+          cells.push(formatted);
+        }
+        for (let k = 1; k < (cell.colSpan ?? 1); k++) {
+          cells.push('');
+        }
+      }
+      while (cells.length < colCount) cells.push('');
+      return cells.slice(0, colCount);
+    };
+
+    const header = normalizeStructuredRow(structured[0]);
+    const separator = Array.from({ length: colCount }, () => '---');
+    const body = structured.slice(1).map(normalizeStructuredRow);
+    return [
+      `| ${header.join(' | ')} |`,
+      `| ${separator.join(' | ')} |`,
+      ...body.map((r) => `| ${r.join(' | ')} |`),
+    ].join('\n');
+  }
+
+  const rows = block.rows;
   if (rows.length === 0) return '';
   const colCount = Math.max(...rows.map((r) => r.length));
   const normalizeRow = (row: string[]) =>
@@ -122,7 +169,7 @@ export function docxBlocksToMarkdown(
         break;
       }
       case 'table': {
-        const mdTable = formatTable(block.rows);
+        const mdTable = formatTable(block);
         if (mdTable) output.push(mdTable);
         break;
       }

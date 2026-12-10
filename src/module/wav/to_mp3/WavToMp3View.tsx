@@ -1,7 +1,12 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
 import type { Mp3Bitrate } from '../../mp4/to_mp3/convert';
+import {
+  assertTotalBatchSizeLimit,
+  runSequentialBatch,
+} from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
+import { MAX_MEDIA_FILE_BYTES } from '../../shared/limits';
 import type { ConverterModuleViewProps } from '../../types';
 import { convertWavToMp3, isLikelyWavFile } from './convert';
 
@@ -18,9 +23,21 @@ export function WavToMp3View(_props: ConverterModuleViewProps) {
       accept=".wav,audio/wav,audio/wave,audio/x-wav"
       extensionsHint=".wav"
       validateFile={isLikelyWavFile}
+      multiple
       onConvert={(file, onProgress, signal) =>
         convertWavToMp3(file, { bitrate }, onProgress, signal)
       }
+      onConvertMultiple={(files, onProgress, signal) => {
+        assertTotalBatchSizeLimit(files, MAX_MEDIA_FILE_BYTES);
+        return runSequentialBatch(
+          files,
+          'mp3',
+          (file, prog, sig) =>
+            convertWavToMp3(file, { bitrate }, prog, sig),
+          onProgress,
+          signal,
+        );
+      }}
       renderOptions={(disabled) => (
         <div className="flex flex-col gap-1.5 text-xs font-medium text-slate-700">
           <span>{t.converter.bitrateLabel}</span>

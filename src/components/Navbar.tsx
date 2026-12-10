@@ -1,15 +1,88 @@
+import { Download, Languages } from 'lucide-preact';
+import { useEffect, useRef, useState } from 'preact/hooks';
+import enFlag from '../img/flags/en.svg';
+import idFlag from '../img/flags/id.svg';
 import anyConvertLogoAvif from '../img/optimized/AnyConvert-Clay-crop.avif';
 import anyConvertLogo from '../img/optimized/AnyConvert-Clay-crop.webp';
 import type { Locale } from '../i18n/types';
 import { useI18n } from '../i18n/useI18n';
 
-const LOCALES: readonly { code: Locale; label: string }[] = [
-  { code: 'en', label: 'EN' },
-  { code: 'id', label: 'ID' },
+export interface NavbarProps {
+  canInstallApp?: boolean;
+  isInstallingApp?: boolean;
+  onInstallApp?: () => void;
+}
+
+const LOCALES: readonly {
+  code: Locale;
+  shortLabel: string;
+  nativeName: string;
+  flagSrc: string;
+}[] = [
+  { code: 'id', shortLabel: 'ID', nativeName: 'Bahasa Indonesia', flagSrc: idFlag },
+  { code: 'en', shortLabel: 'EN', nativeName: 'English', flagSrc: enFlag },
 ];
 
-export function Navbar() {
+export function Navbar({
+  canInstallApp = false,
+  isInstallingApp = false,
+  onInstallApp,
+}: NavbarProps = {}) {
   const { locale, setLocale, t } = useI18n();
+  const [isOpen, setIsOpen] = useState(false);
+  const menuContainerRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const itemRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handlePointerDown = (event: MouseEvent) => {
+      if (
+        menuContainerRef.current &&
+        !menuContainerRef.current.contains(event.target as Node)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setIsOpen(false);
+        triggerRef.current?.focus();
+        return;
+      }
+
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        const items = itemRefs.current.filter(Boolean) as HTMLButtonElement[];
+        if (items.length === 0) return;
+        const currentIndex = items.indexOf(
+          document.activeElement as HTMLButtonElement,
+        );
+        const delta = event.key === 'ArrowDown' ? 1 : -1;
+        const nextIndex =
+          currentIndex === -1
+            ? 0
+            : (currentIndex + delta + items.length) % items.length;
+        items[nextIndex]?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handlePointerDown);
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown);
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [isOpen]);
+
+  const handleSelectLocale = (nextLocale: Locale) => {
+    setLocale(nextLocale);
+    setIsOpen(false);
+    triggerRef.current?.focus();
+  };
 
   return (
     <header className="w-full pt-5 pb-3">
@@ -19,7 +92,7 @@ export function Navbar() {
       >
         <a
           href="#top"
-          className="clay-focus inline-flex items-center rounded-2xl py-1 pr-2 transition-opacity hover:opacity-90"
+          className="clay-focus inline-flex h-12 items-center rounded-2xl py-1 pr-2 transition-opacity hover:opacity-90 sm:h-14"
         >
           <picture className="contents">
             <source srcSet={anyConvertLogoAvif} type="image/avif" />
@@ -33,29 +106,89 @@ export function Navbar() {
           </picture>
         </a>
 
-        <div
-          role="group"
-          aria-label={t.controls.languageSwitcherLabel}
-          className="clay-recessed inline-flex shrink-0 items-center gap-1 rounded-2xl p-1"
-        >
-          {LOCALES.map(({ code, label }) => {
-            const isActive = locale === code;
-            return (
-              <button
-                key={code}
-                type="button"
-                aria-pressed={isActive}
-                onClick={() => setLocale(code)}
-                className={`clay-focus cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
-                  isActive
-                    ? 'clay-pill-active'
-                    : 'text-slate-500 hover:text-slate-800'
-                }`}
+        <div className="flex shrink-0 items-center gap-2">
+          {canInstallApp && onInstallApp && (
+            <button
+              type="button"
+              data-testid="navbar-install-button"
+              onClick={onInstallApp}
+              disabled={isInstallingApp}
+              aria-label={t.pwa.installTitle}
+              className="clay-focus inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border border-white/60 bg-white/40 px-3 text-xs font-medium text-slate-600 backdrop-blur-sm transition-all duration-150 hover:border-white/85 hover:bg-white/65 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:px-3.5 sm:text-sm"
+            >
+              <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <span>
+                {isInstallingApp
+                  ? t.pwa.installingButton
+                  : t.pwa.installNavbarLabel}
+              </span>
+            </button>
+          )}
+
+          <div ref={menuContainerRef} className="relative flex shrink-0 items-center">
+            <button
+              ref={triggerRef}
+              type="button"
+              data-testid="language-menu-button"
+              aria-label={t.controls.languageSwitcherLabel}
+              aria-haspopup="menu"
+              aria-expanded={isOpen}
+              onClick={() => setIsOpen((prev) => !prev)}
+              className={`clay-focus inline-flex h-12 w-12 cursor-pointer items-center justify-center rounded-2xl bg-transparent transition-all duration-150 sm:h-14 sm:w-14 ${
+                isOpen
+                  ? 'text-blue-600'
+                  : 'text-slate-700 hover:scale-105 hover:text-slate-900'
+              }`}
+            >
+              <Languages
+                className="h-6 w-6 sm:h-7 sm:w-7"
+                strokeWidth={1.9}
+                style={{ filter: 'drop-shadow(0 2px 5px rgba(15, 23, 42, 0.12))' }}
+                aria-hidden="true"
+              />
+            </button>
+
+            {isOpen && (
+              <div
+                role="menu"
+                data-testid="language-menu-list"
+                aria-label={t.controls.languageSwitcherLabel}
+                className="clay-modal-enter absolute top-full right-0 z-40 mt-1.5 flex origin-top-right flex-col gap-1.5 rounded-full border border-white/75 bg-[#f8fbff]/60 p-1.5 shadow-[0_10px_28px_rgba(139,161,189,0.22),inset_0_2px_4px_rgba(255,255,255,0.75)] backdrop-blur-md"
               >
-                {label}
-              </button>
-            );
-          })}
+                {LOCALES.map(({ code, shortLabel, nativeName, flagSrc }, index) => {
+                  const isActive = locale === code;
+                  return (
+                    <button
+                      key={code}
+                      ref={(el) => {
+                        itemRefs.current[index] = el;
+                      }}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isActive}
+                      aria-label={`${shortLabel} — ${nativeName}`}
+                      title={nativeName}
+                      data-locale={code}
+                      onClick={() => handleSelectLocale(code)}
+                      className={`clay-focus flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-all ${
+                        isActive
+                          ? 'bg-white/85 ring-2 ring-blue-500/50 shadow-xs'
+                          : 'bg-transparent opacity-75 hover:scale-105 hover:bg-white/50 hover:opacity-100'
+                      }`}
+                    >
+                      <img
+                        src={flagSrc}
+                        alt=""
+                        aria-hidden="true"
+                        decoding="async"
+                        className="h-6 w-6 rounded-full object-cover ring-1 ring-slate-900/10"
+                      />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </div>
       </nav>
     </header>

@@ -1,4 +1,5 @@
 import { getBaseFileName } from '../../pdf/shared/downloadUtils';
+import { bytesToBlob } from '../../shared/bufferUtils';
 import { formatCellValue } from '../../spreadsheet/shared/csvCodec';
 import {
   renderTablesToPdfBytes,
@@ -41,9 +42,7 @@ export async function convertXlsxToPdf(
     signal,
   );
 
-  const copy = new Uint8Array(pdfBytes.byteLength);
-  copy.set(pdfBytes);
-  const blob = new Blob([copy.buffer], { type: 'application/pdf' });
+  const blob = bytesToBlob(pdfBytes, 'application/pdf');
   const baseName = getBaseFileName(file.name);
 
   onProgress?.({

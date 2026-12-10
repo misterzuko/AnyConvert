@@ -3,7 +3,9 @@ import {
   type ArchiveConversionOptions,
   convertRarToTar,
   convertRarToZip,
+  convertTarToRar,
   convertTarToZip,
+  convertZipToRar,
   convertZipToTar,
   getArchiveFormatMeta,
 } from './shared/archiveConverter';
@@ -19,6 +21,16 @@ export const zipToTarModule: ConverterModule<ArchiveConversionOptions> = {
   View: createArchiveConverterView('zip', 'tar'),
 };
 
+export const zipToRarModule: ConverterModule<ArchiveConversionOptions> = {
+  id: 'zip-to-rar',
+  modulePath: 'module/archive/zip_to_rar',
+  sourceFormat: 'zip',
+  targetFormat: 'rar',
+  accept: getArchiveFormatMeta('zip').accept,
+  convert: convertZipToRar,
+  View: createArchiveConverterView('zip', 'rar'),
+};
+
 export const tarToZipModule: ConverterModule<ArchiveConversionOptions> = {
   id: 'tar-to-zip',
   modulePath: 'module/archive/tar_to_zip',
@@ -27,6 +39,16 @@ export const tarToZipModule: ConverterModule<ArchiveConversionOptions> = {
   accept: getArchiveFormatMeta('tar').accept,
   convert: convertTarToZip,
   View: createArchiveConverterView('tar', 'zip'),
+};
+
+export const tarToRarModule: ConverterModule<ArchiveConversionOptions> = {
+  id: 'tar-to-rar',
+  modulePath: 'module/archive/tar_to_rar',
+  sourceFormat: 'tar',
+  targetFormat: 'rar',
+  accept: getArchiveFormatMeta('tar').accept,
+  convert: convertTarToRar,
+  View: createArchiveConverterView('tar', 'rar'),
 };
 
 export const rarToZipModule: ConverterModule<ArchiveConversionOptions> = {

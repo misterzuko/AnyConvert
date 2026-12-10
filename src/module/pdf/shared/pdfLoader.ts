@@ -26,8 +26,32 @@ function ensurePromiseWithResolvers(): void {
   }
 }
 
+function ensureArrayBufferTransfer(): void {
+  const proto = ArrayBuffer.prototype as ArrayBuffer & {
+    transferToFixedLength?: (newByteLength?: number) => ArrayBuffer;
+  };
+  if (typeof proto.transferToFixedLength !== 'function') {
+    Object.defineProperty(ArrayBuffer.prototype, 'transferToFixedLength', {
+      configurable: true,
+      writable: true,
+      value: function transferToFixedLength(
+        this: ArrayBuffer,
+        newByteLength?: number,
+      ): ArrayBuffer {
+        const len = newByteLength ?? this.byteLength;
+        const copy = new ArrayBuffer(len);
+        new Uint8Array(copy).set(
+          new Uint8Array(this, 0, Math.min(len, this.byteLength)),
+        );
+        return copy;
+      },
+    });
+  }
+}
+
 export function ensurePdfWorkerConfigured(): void {
   ensurePromiseWithResolvers();
+  ensureArrayBufferTransfer();
   if (workerConfigured) return;
   if (typeof Worker !== 'undefined' && pdfjsWorkerUrl) {
     pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorkerUrl;

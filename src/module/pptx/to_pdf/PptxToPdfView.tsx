@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { convertFilesToPdfWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyPptxFile, PPTX_MIME_TYPE } from '../shared/pptxParser';
@@ -33,9 +34,21 @@ export function PptxToPdfView(_props: ConverterModuleViewProps) {
       accept={`.pptx,${PPTX_MIME_TYPE}`}
       extensionsHint=".pptx"
       validateFile={isLikelyPptxFile}
+      multiple
+      mergeable
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertPptxToPdf(file, { quality, pageSize }, onProgress, signal)
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertFilesToPdfWithMerge(
+          files,
+          mergeOpts?.merge ?? true,
+          (file, prog, sig) =>
+            convertPptxToPdf(file, { quality, pageSize }, prog, sig),
+          onProgress,
+          signal,
+        )
       }
       renderOptions={(disabled) => (
         <div className="space-y-3">

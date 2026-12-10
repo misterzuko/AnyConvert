@@ -8,7 +8,7 @@ describe('Look More extension checklist & replacement', () => {
     document.documentElement.lang = '';
   });
 
-  it('opens the Look More modal showing all 17 extensions with 4 checked and linked logo images', () => {
+  it('opens the Look More modal showing all 18 extensions with 4 checked and linked logo images', () => {
     render(<App />);
 
     const lookMoreBtn = screen.getByTestId('look-more-button');
@@ -23,9 +23,9 @@ describe('Look More extension checklist & replacement', () => {
     );
 
     const checkboxes = within(dialog).getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(17);
+    expect(checkboxes).toHaveLength(18);
 
-    // Initial 4 checked, remaining 13 unchecked
+    // Initial 4 checked, remaining 14 unchecked
     for (const fmt of ['pdf', 'docx', 'jpg', 'png']) {
       const opt = dialog.querySelector(`[data-extension-option="${fmt}"]`);
       expect(opt?.getAttribute('aria-checked')).toBe('true');
@@ -34,6 +34,7 @@ describe('Look More extension checklist & replacement', () => {
       'xlsx',
       'pptx',
       'webp',
+      'avif',
       'md',
       'txt',
       'csv',
@@ -127,7 +128,8 @@ describe('Look More extension checklist & replacement', () => {
   it('localizes Look More button and modal in Indonesian and closes on Escape', () => {
     render(<App />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'ID' }));
+    fireEvent.click(screen.getByTestId('language-menu-button'));
+    fireEvent.click(screen.getByRole('menuitemradio', { name: /ID/i }));
     const lookMoreBtn = screen.getByTestId('look-more-button');
     expect(lookMoreBtn.textContent).toContain('Lihat Lainnya');
 

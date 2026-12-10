@@ -87,11 +87,21 @@ describe('Conversion cancellation, modal backdrop guard, and safety limits', () 
     fireEvent.click(screen.getByTestId('converter-modal-backdrop'));
     expect(onClose).not.toHaveBeenCalled();
 
-    // Clicking Cancel opens confirmation, Keep Converting dismisses it
+    // Clicking Cancel opens confirmation, focuses safe Keep action, hides duplicate Cancel trigger, & shows progress %
     fireEvent.click(screen.getByTestId('cancel-convert-button'));
-    expect(screen.getByTestId('cancel-confirm-dialog')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('cancel-confirm-keep'));
+    const dialog = screen.getByTestId('cancel-confirm-dialog');
+    const keepBtn = screen.getByTestId('cancel-confirm-keep');
+    const abortBtn = screen.getByTestId('cancel-confirm-abort');
+    expect(dialog).toBeTruthy();
+    expect(dialog.textContent).toContain('%');
+    expect(document.activeElement).toBe(keepBtn);
+    expect(screen.queryByTestId('cancel-convert-button')).toBeNull();
+    expect(abortBtn.className).toContain('clay-pill-danger');
+    expect(abortBtn.textContent?.trim()).toBe('Stop Conversion');
+
+    fireEvent.click(keepBtn);
     expect(screen.queryByTestId('cancel-confirm-dialog')).toBeNull();
+    expect(screen.getByTestId('cancel-convert-button')).toBeTruthy();
     expect(capturedSignal?.aborted).toBe(false);
 
     // Confirming Cancel aborts signal and shows cancelled message

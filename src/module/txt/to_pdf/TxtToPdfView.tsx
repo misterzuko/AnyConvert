@@ -1,5 +1,6 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
+import { convertFilesToPdfWithMerge } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyTxtFile } from '../to_md/convert';
@@ -25,11 +26,28 @@ export function TxtToPdfView(_props: ConverterModuleViewProps) {
       accept=".txt,text/plain"
       extensionsHint=".txt"
       validateFile={isLikelyTxtFile}
+      multiple
+      mergeable
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertTxtToPdf(
           file,
           { pageSize, fontFamily, fontSize },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertFilesToPdfWithMerge(
+          files,
+          mergeOpts?.merge ?? true,
+          (file, prog, sig) =>
+            convertTxtToPdf(
+              file,
+              { pageSize, fontFamily, fontSize },
+              prog,
+              sig,
+            ),
           onProgress,
           signal,
         )

@@ -17,7 +17,7 @@ export function ComingSoonToast({ item, onDismiss }: ComingSoonToastProps) {
       role="status"
       aria-live="polite"
       data-testid="coming-soon-toast"
-      className="clay-surface clay-toast-enter fixed bottom-6 left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm items-center justify-between gap-3 px-4 py-3"
+      className="clay-surface clay-toast-enter fixed bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm items-center justify-between gap-3 px-4 py-3 sm:bottom-6"
     >
       <div className="flex min-w-0 items-center gap-2.5">
         <span

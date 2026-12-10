@@ -1,39 +1,51 @@
 import type {
   PDFDocumentProxy,
+  PDFPageProxy,
   TextItem,
+  TextMarkedContent,
 } from 'pdfjs-dist/types/src/display/api';
-import type { ProgressCallback } from '../../types';
 import { createYieldController } from '../../shared/yieldToMain';
+import type { ProgressCallback } from '../../types';
+import {
+  buildRichBlocksFromLines,
+  buildVisualLinesFromItems,
+  extractRepeatingHeadersAndFooters,
+  reconstructPageLayout,
+  type ExtractedBlock,
+  type ExtractedTableBorderEdge,
+  type ExtractedTableCell,
+  type ExtractedTableRow,
+  type ParagraphLayoutMeta,
+  type PositionedItem,
+  type TextAlignment,
+  type TextSpan,
+  type VisualLine,
+} from './pdfLayoutReconstructor';
+import { extractPdfPageGraphics } from './pdfOperatorExtractor';
+import {
+  extractLinkAnnotations,
+  mapStructTreeToMcids,
+  type McidSemanticInfo,
+} from './pdfStructTreeMapper';
 
-export interface TextSpan {
-  text: string;
-  bold: boolean;
-  italic: boolean;
-}
-
-export type ExtractedBlock =
-  | {
-      type: 'heading';
-      level: 1 | 2 | 3;
-      text: string;
-      spans: TextSpan[];
-    }
-  | {
-      type: 'list-item';
-      ordered: boolean;
-      marker: string;
-      text: string;
-      spans: TextSpan[];
-    }
-  | {
-      type: 'paragraph';
-      text: string;
-      spans: TextSpan[];
-    };
+export type {
+  ExtractedBlock,
+  ExtractedTableBorderEdge,
+  ExtractedTableCell,
+  ExtractedTableRow,
+  ParagraphLayoutMeta,
+  TextAlignment,
+  TextSpan,
+};
 
 export interface ExtractedPage {
   pageNumber: number;
+  widthPt?: number;
+  heightPt?: number;
+  marginsPt?: { top: number; right: number; bottom: number; left: number };
   blocks: ExtractedBlock[];
+  headerBlocks?: ExtractedBlock[];
+  footerBlocks?: ExtractedBlock[];
 }
 
 export interface ExtractedPdfDocument {
@@ -42,28 +54,9 @@ export interface ExtractedPdfDocument {
   wordCount: number;
   blockCount: number;
   hasText: boolean;
+  headerBlocks?: ExtractedBlock[];
+  footerBlocks?: ExtractedBlock[];
 }
-
-interface PositionedItem {
-  str: string;
-  x: number;
-  y: number;
-  width: number;
-  fontSize: number;
-  bold: boolean;
-  italic: boolean;
-}
-
-interface VisualLine {
-  y: number;
-  fontSize: number;
-  text: string;
-  spans: TextSpan[];
-  isMostlyBold: boolean;
-}
-
-const BULLET_PREFIX_RE = /^([•●◦▪▫‣⁃\-*–—])\s+(.+)$/;
-const ORDERED_PREFIX_RE = /^(\d{1,3}[.)])\s+(.+)$/;
 
 function isTextItem(item: unknown): item is TextItem {
   return (
@@ -74,146 +67,73 @@ function isTextItem(item: unknown): item is TextItem {
   );
 }
 
-function detectFontStyle(fontName: string): { bold: boolean; italic: boolean } {
-  const lower = fontName.toLowerCase();
+function isMarkedContentItem(item: unknown): item is TextMarkedContent {
+  return (
+    typeof item === 'object' &&
+    item !== null &&
+    !('str' in item) &&
+    'type' in item &&
+    typeof (item as TextMarkedContent).type === 'string'
+  );
+}
+
+function detectFontStyle(
+  fontDescriptor: string,
+  commonObjFont?: { name?: string; bold?: boolean; italic?: boolean } | null,
+): { bold: boolean; italic: boolean; fontFamily?: string } {
+  const combined = `${fontDescriptor} ${commonObjFont?.name ?? ''}`.toLowerCase();
   const bold =
-    lower.includes('bold') ||
-    lower.includes('black') ||
-    lower.includes('heavy') ||
-    lower.includes('semibold') ||
-    lower.includes('demi') ||
-    /[-_]bd\b/.test(lower);
+    Boolean(commonObjFont?.bold) ||
+    combined.includes('bold') ||
+    combined.includes('black') ||
+    combined.includes('heavy') ||
+    combined.includes('semibold') ||
+    combined.includes('demi') ||
+    /[-_]bd\b/.test(combined);
   const italic =
-    lower.includes('italic') ||
-    lower.includes('oblique') ||
-    /[-_]it\b/.test(lower);
-  return { bold, italic };
-}
+    Boolean(commonObjFont?.italic) ||
+    combined.includes('italic') ||
+    combined.includes('oblique') ||
+    /[-_]it\b/.test(combined);
 
-function normalizeSpans(spans: TextSpan[]): TextSpan[] {
-  const merged: TextSpan[] = [];
-  for (const span of spans) {
-    if (!span.text) continue;
-    const prev = merged[merged.length - 1];
-    if (prev && prev.bold === span.bold && prev.italic === span.italic) {
-      prev.text += span.text;
-    } else {
-      merged.push({ ...span });
-    }
-  }
-  return merged;
-}
-
-function buildVisualLines(items: readonly PositionedItem[]): VisualLine[] {
-  if (items.length === 0) return [];
-
-  const sorted = [...items].sort((a, b) => {
-    const tol = Math.max(2, Math.min(a.fontSize, b.fontSize) * 0.45);
-    if (Math.abs(a.y - b.y) > tol) {
-      return b.y - a.y;
-    }
-    return a.x - b.x;
-  });
-
-  const lineGroups: PositionedItem[][] = [];
-  for (const item of sorted) {
-    const currentLine = lineGroups[lineGroups.length - 1];
-    if (!currentLine) {
-      lineGroups.push([item]);
-      continue;
-    }
-    const lineRef = currentLine[0];
-    const tolerance = Math.max(2, Math.max(lineRef.fontSize, item.fontSize) * 0.5);
-    if (Math.abs(lineRef.y - item.y) <= tolerance) {
-      currentLine.push(item);
-    } else {
-      lineGroups.push([item]);
-    }
+  // Extract clean family hint after subset tag (e.g. ABCDEF+Calibri-Bold -> Calibri)
+  let fontFamily: string | undefined;
+  const rawName = commonObjFont?.name ?? '';
+  const stripped = rawName.replace(/^[A-Z]{6}\+/, '').split(/[-_,]/)[0]?.trim();
+  if (stripped && !/^g_d\d+_f\d+$/i.test(stripped)) {
+    fontFamily = stripped;
+  } else if (combined.includes('mono') || combined.includes('courier')) {
+    fontFamily = 'Courier New';
+  } else if (combined.includes('serif') && !combined.includes('sans')) {
+    fontFamily = 'Times New Roman';
   }
 
-  const visualLines: VisualLine[] = [];
-
-  for (const group of lineGroups) {
-    group.sort((a, b) => a.x - b.x);
-
-    const rawSpans: TextSpan[] = [];
-    let fontSizeSum = 0;
-    let totalChars = 0;
-    let boldChars = 0;
-
-    for (let i = 0; i < group.length; i++) {
-      const item = group[i];
-      const prev = i > 0 ? group[i - 1] : null;
-
-      let prefixSpace = '';
-      if (prev) {
-        const prevRight = prev.x + prev.width;
-        const gap = item.x - prevRight;
-        const spaceThreshold = Math.max(1.2, item.fontSize * 0.18);
-        const prevEndsSpace = /\s$/.test(prev.str);
-        const currStartsSpace = /^\s/.test(item.str);
-        if (gap > spaceThreshold && !prevEndsSpace && !currStartsSpace) {
-          prefixSpace = ' ';
-        }
-      }
-
-      const chunk = `${prefixSpace}${item.str}`;
-      const nonSpaceLen = item.str.replace(/\s+/g, '').length;
-      if (nonSpaceLen > 0) {
-        fontSizeSum += item.fontSize * nonSpaceLen;
-        totalChars += nonSpaceLen;
-        if (item.bold) {
-          boldChars += nonSpaceLen;
-        }
-      }
-
-      rawSpans.push({
-        text: chunk,
-        bold: item.bold,
-        italic: item.italic,
-      });
-    }
-
-    const spans = normalizeSpans(rawSpans);
-    const joinedText = spans
-      .map((s) => s.text)
-      .join('')
-      .replace(/[ \t]+/g, ' ')
-      .trim();
-
-    if (!joinedText) continue;
-
-    // Trim leading/trailing whitespace on boundary spans to match joinedText
-    if (spans.length > 0) {
-      spans[0].text = spans[0].text.replace(/^\s+/, '');
-      spans[spans.length - 1].text = spans[spans.length - 1].text.replace(
-        /\s+$/,
-        '',
-      );
-    }
-    const cleanSpans = spans.filter((s) => s.text.length > 0);
-
-    const avgY = group.reduce((sum, item) => sum + item.y, 0) / group.length;
-    const avgFontSize = totalChars > 0 ? fontSizeSum / totalChars : group[0].fontSize;
-
-    visualLines.push({
-      y: avgY,
-      fontSize: avgFontSize,
-      text: joinedText,
-      spans: cleanSpans,
-      isMostlyBold: totalChars > 0 && boldChars / totalChars >= 0.75,
-    });
-  }
-
-  return visualLines;
+  return { bold, italic, fontFamily };
 }
 
-function computeMedianFontSize(allPagesLines: readonly VisualLine[][]): number {
+function resolveCommonFontObject(
+  page: PDFPageProxy,
+  fontName: string,
+): { name?: string; bold?: boolean; italic?: boolean } | null {
+  try {
+    if (page.commonObjs && page.commonObjs.has(fontName)) {
+      const obj = page.commonObjs.get(fontName) as
+        | { name?: string; bold?: boolean; italic?: boolean }
+        | undefined;
+      return obj ?? null;
+    }
+  } catch {
+    // Ignore unresolved font object errors
+  }
+  return null;
+}
+
+function computeMedianFontSize(allPagesItems: readonly PositionedItem[][]): number {
   const sizes: number[] = [];
-  for (const lines of allPagesLines) {
-    for (const line of lines) {
-      if (line.text.length >= 3) {
-        sizes.push(Math.round(line.fontSize * 10) / 10);
+  for (const items of allPagesItems) {
+    for (const item of items) {
+      if (item.str.trim().length >= 3) {
+        sizes.push(Math.round(item.fontSize * 10) / 10);
       }
     }
   }
@@ -222,174 +142,45 @@ function computeMedianFontSize(allPagesLines: readonly VisualLine[][]): number {
   return sizes[Math.floor(sizes.length / 2)];
 }
 
-function stripPrefixFromSpans(spans: TextSpan[], prefixLength: number): TextSpan[] {
-  let remaining = prefixLength;
-  const result: TextSpan[] = [];
-  for (const span of spans) {
-    if (remaining <= 0) {
-      result.push({ ...span });
-    } else if (span.text.length <= remaining) {
-      remaining -= span.text.length;
-    } else {
-      result.push({
-        ...span,
-        text: span.text.slice(remaining),
-      });
-      remaining = 0;
+function countBlockWords(block: ExtractedBlock): number {
+  if (block.type === 'image') return 0;
+  if (block.type === 'table') {
+    let words = 0;
+    for (const row of block.rows) {
+      for (const cell of row.cells) {
+        for (const inner of cell.blocks) {
+          words += countBlockWords(inner);
+        }
+      }
     }
+    return words;
   }
-  return result.filter((s) => s.text.length > 0);
-}
-
-function appendLineToParagraph(
-  target: { text: string; spans: TextSpan[] },
-  line: VisualLine,
-): void {
-  const endsWithHyphen = /[A-Za-z0-9]-$/.test(target.text);
-  if (endsWithHyphen && /^[a-z]/.test(line.text)) {
-    target.text = `${target.text.slice(0, -1)}${line.text}`;
-    const lastSpan = target.spans[target.spans.length - 1];
-    if (lastSpan && lastSpan.text.endsWith('-')) {
-      lastSpan.text = lastSpan.text.slice(0, -1);
-    }
-    target.spans = normalizeSpans([...target.spans, ...line.spans]);
-  } else {
-    target.text = `${target.text} ${line.text}`;
-    target.spans = normalizeSpans([
-      ...target.spans,
-      { text: ' ', bold: false, italic: false },
-      ...line.spans,
-    ]);
-  }
+  const trimmed = block.text.trim();
+  return trimmed ? trimmed.split(/\s+/).filter(Boolean).length : 0;
 }
 
 /**
- * Convert visual lines of a page into semantic blocks (headings, list items, paragraphs).
+ * Legacy helper kept compatible for callers converting pre-built visual lines.
  */
 export function buildBlocksFromLines(
   lines: readonly VisualLine[],
   bodyFontSize: number,
 ): ExtractedBlock[] {
-  const blocks: ExtractedBlock[] = [];
-  let currentParagraph: {
-    type: 'paragraph';
-    text: string;
-    spans: TextSpan[];
-    lastY: number;
-    lastFontSize: number;
-  } | null = null;
+  return buildRichBlocksFromLines(lines, bodyFontSize).map((e) => e.block);
+}
 
-  const flushParagraph = () => {
-    if (currentParagraph) {
-      blocks.push({
-        type: 'paragraph',
-        text: currentParagraph.text,
-        spans: currentParagraph.spans,
-      });
-      currentParagraph = null;
-    }
-  };
-
-  for (const line of lines) {
-    const bulletMatch = line.text.match(BULLET_PREFIX_RE);
-    if (bulletMatch) {
-      flushParagraph();
-      const marker = bulletMatch[1];
-      const content = bulletMatch[2].trim();
-      const prefixLen = line.text.length - content.length;
-      blocks.push({
-        type: 'list-item',
-        ordered: false,
-        marker,
-        text: content,
-        spans: stripPrefixFromSpans(line.spans, prefixLen),
-      });
-      continue;
-    }
-
-    const orderedMatch = line.text.match(ORDERED_PREFIX_RE);
-    if (orderedMatch) {
-      flushParagraph();
-      const marker = orderedMatch[1];
-      const content = orderedMatch[2].trim();
-      const prefixLen = line.text.length - content.length;
-      blocks.push({
-        type: 'list-item',
-        ordered: true,
-        marker,
-        text: content,
-        spans: stripPrefixFromSpans(line.spans, prefixLen),
-      });
-      continue;
-    }
-
-    const sizeRatio = bodyFontSize > 0 ? line.fontSize / bodyFontSize : 1;
-    const isShortLine = line.text.length <= 130 && !/[.;,]$/.test(line.text);
-
-    if (isShortLine && sizeRatio >= 1.48) {
-      flushParagraph();
-      blocks.push({
-        type: 'heading',
-        level: 1,
-        text: line.text,
-        spans: line.spans,
-      });
-      continue;
-    }
-
-    if (isShortLine && sizeRatio >= 1.22) {
-      flushParagraph();
-      blocks.push({
-        type: 'heading',
-        level: 2,
-        text: line.text,
-        spans: line.spans,
-      });
-      continue;
-    }
-
-    if (
-      isShortLine &&
-      line.text.length <= 90 &&
-      (sizeRatio >= 1.12 || (line.isMostlyBold && sizeRatio >= 1.02))
-    ) {
-      flushParagraph();
-      blocks.push({
-        type: 'heading',
-        level: 3,
-        text: line.text,
-        spans: line.spans,
-      });
-      continue;
-    }
-
-    if (currentParagraph) {
-      const verticalGap = Math.abs(currentParagraph.lastY - line.y);
-      const maxLineGap = Math.max(currentParagraph.lastFontSize, line.fontSize) * 1.7;
-      if (verticalGap <= maxLineGap) {
-        appendLineToParagraph(currentParagraph, line);
-        currentParagraph.lastY = line.y;
-        currentParagraph.lastFontSize = line.fontSize;
-        continue;
-      }
-      flushParagraph();
-    }
-
-    currentParagraph = {
-      type: 'paragraph',
-      text: line.text,
-      spans: line.spans.map((s) => ({ ...s })),
-      lastY: line.y,
-      lastFontSize: line.fontSize,
-    };
-  }
-
-  flushParagraph();
-  return blocks;
+interface RawPageCollected {
+  pageNumber: number;
+  widthPt: number;
+  heightPt: number;
+  items: PositionedItem[];
+  graphics: Awaited<ReturnType<typeof extractPdfPageGraphics>>;
+  links: ReturnType<typeof extractLinkAnnotations>;
 }
 
 /**
- * Extract structured pages and semantic blocks from a loaded PDF document.
+ * Extract structured pages and semantic blocks (tables, multi-column text,
+ * headings, lists, paragraphs, links, and images) from a loaded PDF document.
  */
 export async function extractPdfDocument(
   pdfDoc: PDFDocumentProxy,
@@ -397,7 +188,7 @@ export async function extractPdfDocument(
   signal?: AbortSignal,
 ): Promise<ExtractedPdfDocument> {
   const totalPages = pdfDoc.numPages;
-  const perPageLines: VisualLine[][] = [];
+  const collectedPages: RawPageCollected[] = [];
   const yieldIfNeeded = createYieldController(undefined, signal);
 
   for (let pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
@@ -405,16 +196,56 @@ export async function extractPdfDocument(
       phase: 'processing',
       current: pageNumber,
       total: totalPages,
-      percent: Math.round(((pageNumber - 1) / totalPages) * 80) + 10,
+      percent: Math.round(((pageNumber - 1) / totalPages) * 70) + 10,
     });
 
     const page = await pdfDoc.getPage(pageNumber);
     try {
-      const textContent = await page.getTextContent();
+      const view = Array.isArray(page.view) ? page.view : [0, 0, 595.28, 841.89];
+      const widthPt = Math.abs(Number(view[2] ?? 595.28) - Number(view[0] ?? 0)) || 595.28;
+      const heightPt = Math.abs(Number(view[3] ?? 841.89) - Number(view[1] ?? 0)) || 841.89;
+
+      const [textContent, structTree, rawAnnotations, graphics] = await Promise.all([
+        page.getTextContent({ includeMarkedContent: true }),
+        typeof page.getStructTree === 'function'
+          ? page.getStructTree().catch(() => null)
+          : Promise.resolve(null),
+        typeof page.getAnnotations === 'function'
+          ? page.getAnnotations().catch(() => [])
+          : Promise.resolve([]),
+        extractPdfPageGraphics(page, widthPt, heightPt),
+      ]);
+
+      const mcidMap = mapStructTreeToMcids(structTree);
+      const links = extractLinkAnnotations(rawAnnotations);
       const styles = textContent.styles ?? {};
       const positionedItems: PositionedItem[] = [];
+      const mcidStack: Array<string | null> = [];
+
+      const activeMcid = (): McidSemanticInfo | undefined => {
+        for (let idx = mcidStack.length - 1; idx >= 0; idx--) {
+          const id = mcidStack[idx];
+          if (id) {
+            const mapped = mcidMap.get(id);
+            if (mapped) return mapped;
+          }
+        }
+        return undefined;
+      };
 
       for (const rawItem of textContent.items) {
+        if (isMarkedContentItem(rawItem)) {
+          if (
+            rawItem.type === 'beginMarkedContentProps' ||
+            rawItem.type === 'beginMarkedContent'
+          ) {
+            mcidStack.push(rawItem.id ?? null);
+          } else if (rawItem.type === 'endMarkedContent') {
+            mcidStack.pop();
+          }
+          continue;
+        }
+
         if (!isTextItem(rawItem) || !rawItem.str) continue;
 
         const transform = rawItem.transform;
@@ -427,7 +258,11 @@ export async function extractPdfDocument(
 
         const styleEntry = styles[rawItem.fontName];
         const fontDescriptor = `${rawItem.fontName ?? ''} ${styleEntry?.fontFamily ?? ''}`;
-        const { bold, italic } = detectFontStyle(fontDescriptor);
+        const commonFont = resolveCommonFontObject(page, rawItem.fontName);
+        const { bold, italic, fontFamily } = detectFontStyle(
+          fontDescriptor,
+          commonFont,
+        );
 
         positionedItems.push({
           str: rawItem.str,
@@ -435,12 +270,21 @@ export async function extractPdfDocument(
           y,
           width: Math.abs(Number(rawItem.width ?? 0)),
           fontSize,
+          fontFamily,
           bold,
           italic,
+          mcidInfo: activeMcid(),
         });
       }
 
-      perPageLines.push(buildVisualLines(positionedItems));
+      collectedPages.push({
+        pageNumber,
+        widthPt,
+        heightPt,
+        items: positionedItems,
+        graphics,
+        links,
+      });
     } finally {
       page.cleanup();
     }
@@ -449,29 +293,49 @@ export async function extractPdfDocument(
       phase: 'processing',
       current: pageNumber,
       total: totalPages,
-      percent: Math.round((pageNumber / totalPages) * 80) + 10,
+      percent: Math.round((pageNumber / totalPages) * 70) + 10,
     });
 
     await yieldIfNeeded();
   }
 
-  const bodyFontSize = computeMedianFontSize(perPageLines);
+  const bodyFontSize = computeMedianFontSize(collectedPages.map((p) => p.items));
+  const reconstructedPages = [];
+
+  for (let i = 0; i < collectedPages.length; i++) {
+    const rawPage = collectedPages[i];
+    const reconstructed = reconstructPageLayout(
+      rawPage.pageNumber,
+      rawPage.widthPt,
+      rawPage.heightPt,
+      rawPage.items,
+      rawPage.graphics,
+      rawPage.links,
+      bodyFontSize,
+    );
+    reconstructedPages.push(reconstructed);
+    await yieldIfNeeded();
+  }
+
+  const { headerBlocks, footerBlocks } =
+    extractRepeatingHeadersAndFooters(reconstructedPages);
+
   const pages: ExtractedPage[] = [];
   let wordCount = 0;
   let blockCount = 0;
 
-  for (let i = 0; i < perPageLines.length; i++) {
-    const blocks = buildBlocksFromLines(perPageLines[i], bodyFontSize);
-    for (const block of blocks) {
+  for (const page of reconstructedPages) {
+    for (const block of page.blocks) {
       blockCount += 1;
-      const words = block.text.trim().split(/\s+/).filter(Boolean);
-      wordCount += words.length;
+      wordCount += countBlockWords(block);
     }
     pages.push({
-      pageNumber: i + 1,
-      blocks,
+      pageNumber: page.pageNumber,
+      widthPt: page.widthPt,
+      heightPt: page.heightPt,
+      marginsPt: page.marginsPt,
+      blocks: page.blocks,
     });
-    await yieldIfNeeded();
   }
 
   return {
@@ -480,5 +344,9 @@ export async function extractPdfDocument(
     wordCount,
     blockCount,
     hasText: wordCount > 0,
+    headerBlocks: headerBlocks.length > 0 ? headerBlocks : undefined,
+    footerBlocks: footerBlocks.length > 0 ? footerBlocks : undefined,
   };
 }
+
+export { buildVisualLinesFromItems };

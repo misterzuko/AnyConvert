@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n/useI18n';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyTxtFile } from '../to_md/convert';
-import { convertTxtToDocx } from './convert';
+import { convertTxtsToDocx, convertTxtToDocx } from './convert';
 
 export function TxtToDocxView(_props: ConverterModuleViewProps) {
   const { t } = useI18n();
@@ -17,10 +17,24 @@ export function TxtToDocxView(_props: ConverterModuleViewProps) {
       accept=".txt,text/plain"
       extensionsHint=".txt"
       validateFile={isLikelyTxtFile}
+      multiple
+      mergeable
       onConvert={(file, onProgress, signal) =>
         convertTxtToDocx(
           file,
           { detectHeadings, preserveLineBreaks },
+          onProgress,
+          signal,
+        )
+      }
+      onConvertMultiple={(files, onProgress, signal, mergeOpts) =>
+        convertTxtsToDocx(
+          files,
+          {
+            detectHeadings,
+            preserveLineBreaks,
+            merge: mergeOpts?.merge ?? true,
+          },
           onProgress,
           signal,
         )

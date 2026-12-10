@@ -6,8 +6,10 @@ import { I18nProvider } from '../i18n/useI18n';
 import { ConverterCard } from './ConverterCard';
 import { ToolPreviewModal } from './ToolPreviewModal';
 
-const COMING_SOON_ITEM =
-  CONVERTERS.find((item) => item.status === 'coming-soon') ?? CONVERTERS[0];
+const COMING_SOON_ITEM: ConverterItem = {
+  ...CONVERTERS[0],
+  status: 'coming-soon',
+};
 
 function ModalHarness() {
   const [selected, setSelected] = useState<{

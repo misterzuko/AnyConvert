@@ -1,6 +1,7 @@
 import { useState } from 'preact/hooks';
 import { useI18n } from '../../../i18n/useI18n';
 import { ScaleSelector } from '../../pdf/shared/ScaleSelector';
+import { runSequentialBatch } from '../../shared/batchUtils';
 import { ConverterShell } from '../../shared/ConverterShell';
 import type { ConverterModuleViewProps } from '../../types';
 import { isLikelyPptxFile, PPTX_MIME_TYPE } from '../shared/pptxParser';
@@ -18,9 +19,20 @@ export function PptxToJpgView(_props: ConverterModuleViewProps) {
       accept={`.pptx,${PPTX_MIME_TYPE}`}
       extensionsHint=".pptx"
       validateFile={isLikelyPptxFile}
+      multiple
       showPageCountBadge
       onConvert={(file, onProgress, signal) =>
         convertPptxToJpg(file, { scale, quality }, onProgress, signal)
+      }
+      onConvertMultiple={(files, onProgress, signal) =>
+        runSequentialBatch(
+          files,
+          'jpg',
+          (file, prog, sig) =>
+            convertPptxToJpg(file, { scale, quality }, prog, sig),
+          onProgress,
+          signal,
+        )
       }
       renderOptions={(disabled) => (
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">

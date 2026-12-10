@@ -134,4 +134,70 @@ describe('Archive converters (ZIP <-> TAR)', () => {
     });
     expect(screen.getByText('ui-sample.zip')).toBeTruthy();
   });
+
+  it('uses ZIP STORE (method 0) for pre-compressed formats and DEFLATE (method 8) for text', async () => {
+    const { bundleBuffersToZipBuffer, shouldStoreInZip } = await import(
+      './shared/archiveCore'
+    );
+    expect(shouldStoreInZip('page-01.jpg')).toBe(true);
+    expect(shouldStoreInZip('photo.PNG')).toBe(true);
+    expect(shouldStoreInZip('doc.pdf')).toBe(true);
+    expect(shouldStoreInZip('notes.txt')).toBe(false);
+    expect(shouldStoreInZip('data.csv')).toBe(false);
+
+    const jpgBytes = new Uint8Array(2048).fill(0xab);
+    const txtBytes = new TextEncoder().encode('hello world '.repeat(200));
+    const zipBuf = await bundleBuffersToZipBuffer([
+      { fileName: 'page-01.jpg', buffer: jpgBytes.buffer },
+      { fileName: 'notes.txt', buffer: txtBytes.buffer },
+    ]);
+
+    // Inspect local file header compression method (bytes +8..+9 of each PK\x03\x04 header)
+    const view = new DataView(zipBuf);
+    const bytes = new Uint8Array(zipBuf);
+    const methods: Record<string, number> = {};
+    for (let i = 0; i < bytes.length - 30; i++) {
+      if (
+        bytes[i] === 0x50 &&
+        bytes[i + 1] === 0x4b &&
+        bytes[i + 2] === 0x03 &&
+        bytes[i + 3] === 0x04
+      ) {
+        const method = view.getUint16(i + 8, true);
+        const nameLen = view.getUint16(i + 26, true);
+        const name = new TextDecoder().decode(bytes.subarray(i + 30, i + 30 + nameLen));
+        methods[name] = method;
+      }
+    }
+
+    expect(methods['page-01.jpg']).toBe(0); // STORE
+    expect(methods['notes.txt']).toBe(8); // DEFLATE
+
+    const roundTrip = await JSZip.loadAsync(zipBuf);
+    expect(await roundTrip.file('notes.txt')?.async('string')).toBe(
+      'hello world '.repeat(200),
+    );
+  });
+
+  it('merges multiple ZIP archives into a single TAR with deduplicated paths', async () => {
+    const { convertMultipleArchives } = await import('./shared/archiveConverter');
+    const zipA = await createSampleZipFile('a.zip');
+    const zipB = await createSampleZipFile('b.zip');
+
+    const merged = await convertMultipleArchives([zipA, zipB], 'zip', 'tar', {
+      merge: true,
+    });
+    expect(merged.artifacts).toHaveLength(1);
+    expect(merged.artifacts[0].fileName).toBe('a.tar');
+
+    const tarBytes = new Uint8Array(
+      await readBlobAsArrayBuffer(merged.artifacts[0].blob),
+    );
+    const entries = await parseTarEntries(tarBytes);
+    const names = entries.map((e) => e.name);
+    expect(names).toContain('hello.txt');
+    expect(names).toContain('hello (2).txt');
+    expect(names).toContain('nested/readme.md');
+    expect(names).toContain('nested/readme (2).md');
+  });
 });

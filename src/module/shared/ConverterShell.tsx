@@ -9,7 +9,6 @@ import {
   FileArchive,
   Loader2,
   RefreshCw,
-  Trash2,
   Upload,
 } from 'lucide-preact';
 import { EXTENSION_ASSETS } from '../../data/converters';
@@ -27,6 +26,8 @@ import {
   type ProgressCallback,
 } from '../types';
 import { ConversionProgressPanel } from './ConversionProgressPanel';
+import { MergeOutputToggle } from './MergeOutputToggle';
+import { SelectedFilesPanel, type SelectedFileItem } from './SelectedFilesPanel';
 import { useConversionLifecycle } from './useConversionLifecycle';
 import { yieldToMain } from './yieldToMain';
 
@@ -36,10 +37,18 @@ export interface ConverterShellProps {
   accept: string;
   extensionsHint: string;
   validateFile: (file: File) => boolean;
-  onConvert: (
+  onConvert?: (
     file: File,
     onProgress: ProgressCallback,
     signal?: AbortSignal,
+  ) => Promise<ConversionResult>;
+  multiple?: boolean;
+  mergeable?: boolean;
+  onConvertMultiple?: (
+    files: File[],
+    onProgress: ProgressCallback,
+    signal?: AbortSignal,
+    options?: { merge: boolean },
   ) => Promise<ConversionResult>;
   renderOptions?: (disabled: boolean) => ComponentChildren;
   showPageCountBadge?: boolean;
@@ -70,19 +79,27 @@ export function ConverterShell({
   extensionsHint,
   validateFile,
   onConvert,
+  multiple = false,
+  mergeable = false,
+  onConvertMultiple,
   renderOptions,
   showPageCountBadge = false,
   copyLabel,
 }: ConverterShellProps) {
   const { t } = useI18n();
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const appendOnPickRef = useRef(false);
+  const itemSeqRef = useRef(0);
 
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [selectedItems, setSelectedItems] = useState<SelectedFileItem[]>([]);
+  const [mergeOutput, setMergeOutput] = useState(true);
   const [isDragging, setIsDragging] = useState(false);
   const [isZipping, setIsZipping] = useState(false);
   const [result, setResult] = useState<ConversionResult | null>(null);
   const [errorState, setErrorState] = useState<ErrorState>(null);
   const [copied, setCopied] = useState(false);
+
+  const hasFiles = selectedItems.length > 0;
 
   const {
     isConverting,
@@ -99,8 +116,35 @@ export function ConverterShell({
   const sourceAsset = EXTENSION_ASSETS[sourceFormat];
   const targetAsset = EXTENSION_ASSETS[targetFormat];
 
+  const filePreviewUrls = useMemo(() => {
+    const map = new Map<string, string>();
+    if (!multiple || typeof URL.createObjectURL !== 'function') {
+      return map;
+    }
+    for (const item of selectedItems) {
+      if (
+        item.file.type.startsWith('image/') ||
+        /\.(avif|webp|png|jpe?g|gif|svg)$/i.test(item.file.name)
+      ) {
+        map.set(item.id, URL.createObjectURL(item.file));
+      }
+    }
+    return map;
+  }, [multiple, selectedItems]);
+
+  useEffect(() => {
+    return () => {
+      if (typeof URL.revokeObjectURL !== 'function') return;
+      for (const url of filePreviewUrls.values()) {
+        URL.revokeObjectURL(url);
+      }
+    };
+  }, [filePreviewUrls]);
+
   const previewUrls = useMemo(() => {
-    if (!result) return new Map<string, string>();
+    if (!result || typeof URL.createObjectURL !== 'function') {
+      return new Map<string, string>();
+    }
     const map = new Map<string, string>();
     for (const artifact of result.artifacts) {
       if (
@@ -123,30 +167,58 @@ export function ConverterShell({
     };
   }, [previewUrls]);
 
-  const handleFileSelection = (file: File | null | undefined) => {
-    if (!file) return;
+  const nextItemId = () => {
+    itemSeqRef.current += 1;
+    return `file-${itemSeqRef.current}`;
+  };
+
+  const handleFilesSelection = (files: File[], append: boolean) => {
+    if (files.length === 0) return;
     setResult(null);
     resetProgress();
     setCopied(false);
 
-    if (!validateFile(file)) {
-      setSelectedFile(null);
+    if (!multiple) {
+      const file = files[0];
+      if (!validateFile(file)) {
+        setSelectedItems([]);
+        setErrorState('invalidFormat');
+        return;
+      }
+      setErrorState(null);
+      setSelectedItems([{ id: nextItemId(), file }]);
+      return;
+    }
+
+    if (files.some((file) => !validateFile(file))) {
+      if (!append) {
+        setSelectedItems([]);
+      }
       setErrorState('invalidFormat');
       return;
     }
 
+    const newItems = files.map((file) => ({ id: nextItemId(), file }));
     setErrorState(null);
-    setSelectedFile(file);
+    setSelectedItems((prev) => (append ? [...prev, ...newItems] : newItems));
   };
 
   const handleInputChange = (event: Event) => {
     const input = event.currentTarget as HTMLInputElement;
-    const file = input.files?.[0];
-    handleFileSelection(file);
+    const files = Array.from(input.files ?? []);
+    const shouldAppend = appendOnPickRef.current;
+    appendOnPickRef.current = false;
+    handleFilesSelection(files, shouldAppend);
     input.value = '';
   };
 
   const handleOpenFilePicker = () => {
+    appendOnPickRef.current = false;
+    fileInputRef.current?.click();
+  };
+
+  const handleAddMoreFiles = () => {
+    appendOnPickRef.current = true;
     fileInputRef.current?.click();
   };
 
@@ -166,12 +238,34 @@ export function ConverterShell({
     event.preventDefault();
     setIsDragging(false);
     if (isConverting) return;
-    const file = event.dataTransfer?.files?.[0];
-    handleFileSelection(file);
+    const files = Array.from(event.dataTransfer?.files ?? []);
+    handleFilesSelection(files, multiple && selectedItems.length > 0);
+  };
+
+  const handleMoveItem = (index: number, delta: -1 | 1) => {
+    const targetIndex = index + delta;
+    setSelectedItems((prev) => {
+      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
+      const next = [...prev];
+      const temp = next[index];
+      next[index] = next[targetIndex];
+      next[targetIndex] = temp;
+      return next;
+    });
+    setResult(null);
+    setErrorState(null);
+  };
+
+  const handleRemoveItem = (id: string) => {
+    setSelectedItems((prev) => prev.filter((item) => item.id !== id));
+    setResult(null);
+    resetProgress();
+    setErrorState(null);
+    setCopied(false);
   };
 
   const handleReset = () => {
-    setSelectedFile(null);
+    setSelectedItems([]);
     setResult(null);
     resetProgress();
     setErrorState(null);
@@ -179,16 +273,29 @@ export function ConverterShell({
   };
 
   const handleStartConvert = async () => {
-    if (!selectedFile || isConverting) return;
+    if (!hasFiles || isConverting) return;
 
     setErrorState(null);
     setResult(null);
     setCopied(false);
 
     await startConversion({
-      initialProgress: { phase: 'loading', current: 0, total: 1, percent: 8 },
+      initialProgress: {
+        phase: 'loading',
+        current: 0,
+        total: selectedItems.length,
+        percent: 8,
+      },
       run: async (signal, reportProgress) => {
-        const output = await onConvert(selectedFile, reportProgress, signal);
+        const output =
+          multiple && onConvertMultiple
+            ? await onConvertMultiple(
+                selectedItems.map((item) => item.file),
+                reportProgress,
+                signal,
+                { merge: mergeOutput },
+              )
+            : await onConvert!(selectedItems[0].file, reportProgress, signal);
         if (signal.aborted) return;
         setResult(output);
         setProgress({
@@ -314,6 +421,7 @@ export function ConverterShell({
         ref={fileInputRef}
         type="file"
         accept={accept}
+        multiple={multiple}
         tabIndex={-1}
         onChange={handleInputChange}
         data-testid="converter-file-input"
@@ -321,7 +429,7 @@ export function ConverterShell({
         aria-label={t.converter.uploadButton}
       />
 
-      {!selectedFile ? (
+      {!hasFiles ? (
         <div
           data-testid="converter-dropzone"
           onDragOver={handleDragOver}
@@ -346,16 +454,16 @@ export function ConverterShell({
               />
             </span>
             <p className="text-sm font-semibold text-slate-900">
-              {t.converter.dropzoneTitleFormat.replace(
-                '{format}',
-                sourceAsset.label,
-              )}
+              {(multiple
+                ? t.converter.dropzoneTitleMultipleFormat
+                : t.converter.dropzoneTitleFormat
+              ).replace('{format}', sourceAsset.label)}
             </p>
             <p className="mt-1 text-xs text-slate-500">
-              {t.converter.dropzoneHintFormat.replace(
-                '{extensions}',
-                extensionsHint,
-              )}
+              {(multiple
+                ? t.converter.dropzoneHintMultipleFormat
+                : t.converter.dropzoneHintFormat
+              ).replace('{extensions}', extensionsHint)}
             </p>
             <button
               type="button"
@@ -369,59 +477,39 @@ export function ConverterShell({
           </div>
         </div>
       ) : (
-        <div
-          data-testid="selected-file-card"
-          className="clay-recessed flex flex-wrap items-center justify-between gap-3 px-4 py-3"
-        >
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="clay-tile flex h-10 w-10 shrink-0 items-center justify-center p-1.5">
-              <img
-                src={sourceAsset.src}
-                alt=""
-                aria-hidden="true"
-                className="h-7 w-7 object-contain"
-                decoding="async"
-              />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-slate-900">
-                {selectedFile.name}
-              </p>
-              <p className="text-xs text-slate-500">
-                {formatFileSize(selectedFile.size)}
-              </p>
-            </div>
-          </div>
-
-          <div className="flex shrink-0 items-center gap-2">
-            <button
-              type="button"
-              disabled={isConverting}
-              onClick={handleOpenFilePicker}
-              className="clay-pill clay-focus inline-flex cursor-pointer items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>{t.converter.changeFile}</span>
-            </button>
-            <button
-              type="button"
-              disabled={isConverting}
-              onClick={handleReset}
-              aria-label={t.converter.removeFile}
-              className="clay-pill clay-focus inline-flex cursor-pointer items-center justify-center p-2 text-slate-500 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-            </button>
-          </div>
-        </div>
+        <SelectedFilesPanel
+          items={selectedItems}
+          sourceAsset={sourceAsset}
+          multiple={multiple}
+          isConverting={isConverting}
+          isDragging={isDragging}
+          filePreviewUrls={filePreviewUrls}
+          onDragOver={handleDragOver}
+          onDragLeave={handleDragLeave}
+          onDrop={handleDrop}
+          onOpenFilePicker={handleOpenFilePicker}
+          onAddMoreFiles={handleAddMoreFiles}
+          onMoveItem={handleMoveItem}
+          onRemoveItem={handleRemoveItem}
+          onReset={handleReset}
+        />
       )}
 
-      {selectedFile && !result && renderOptions ? (
-        <div className="clay-recessed px-4 py-3.5">
-          <p className="mb-2.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase">
+      {hasFiles &&
+      !result &&
+      (renderOptions || (multiple && mergeable && selectedItems.length > 1)) ? (
+        <div className="clay-recessed space-y-3 px-4 py-3.5">
+          <p className="text-[11px] font-bold tracking-wider text-slate-500 uppercase">
             {t.converter.optionsTitle}
           </p>
-          {renderOptions(isConverting)}
+          {renderOptions ? renderOptions(isConverting) : null}
+          {multiple && mergeable && selectedItems.length > 1 ? (
+            <MergeOutputToggle
+              merge={mergeOutput}
+              disabled={isConverting}
+              onChange={setMergeOutput}
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -452,7 +540,7 @@ export function ConverterShell({
         />
       ) : null}
 
-      {selectedFile && !result ? (
+      {hasFiles && !result ? (
         <button
           type="button"
           disabled={isConverting}
@@ -568,6 +656,8 @@ export function ConverterShell({
                           <img
                             src={previewUrl}
                             alt={artifact.fileName}
+                            loading="lazy"
+                            decoding="async"
                             className="max-h-full max-w-full object-contain"
                           />
                         </div>

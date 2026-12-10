@@ -72,6 +72,12 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.getByText('XLSX to PDF')).toBeTruthy();
     expect(screen.getByText('CSV to XLSX')).toBeTruthy();
 
+    fireEvent.input(input, { target: { value: 'avif' } });
+    expect(screen.getByText('AVIF to PDF')).toBeTruthy();
+    expect(screen.getByText('AVIF to JPG')).toBeTruthy();
+    expect(screen.getByText('AVIF to PNG')).toBeTruthy();
+    expect(screen.getByText('AVIF to WEBP')).toBeTruthy();
+
     fireEvent.input(input, { target: { value: 'mkv' } });
     expect(screen.getByText('No matching converters')).toBeTruthy();
 

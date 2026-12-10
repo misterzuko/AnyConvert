@@ -5,7 +5,10 @@ export function Footer() {
   const { t } = useI18n();
 
   return (
-    <footer className="mt-auto border-t border-slate-300/60 py-6">
+    <footer
+      data-testid="app-footer"
+      className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-300/60 bg-[var(--bg-canvas)] pt-6 pb-[calc(1.5rem+env(safe-area-inset-bottom,0px))] sm:static sm:z-auto sm:mt-auto sm:bg-transparent sm:py-6"
+    >
       <div className="mx-auto flex max-w-5xl flex-col items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:flex-row sm:px-6 lg:px-8">
         <div className="inline-flex items-center gap-2 text-slate-600">
           <ShieldCheck
