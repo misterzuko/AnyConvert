@@ -10,12 +10,12 @@ import {
 export type BottomSheetSnap = 'default' | 'expanded';
 
 const MOBILE_MEDIA_QUERY = '(max-width: 639px)';
-const EXPAND_DISTANCE_PX = 56;
-const DISMISS_DISTANCE_DEFAULT_PX = 90;
-const COLLAPSE_DISTANCE_EXPANDED_PX = 56;
-const DISMISS_DISTANCE_EXPANDED_PX = 220;
-const FLICK_VELOCITY_PX_PER_MS = 0.45;
-const SNAP_TRANSITION_CLEANUP_MS = 290;
+const SWIPE_EXPAND_PX = 36;
+const SWIPE_COLLAPSE_PX = 36;
+const SWIPE_DISMISS_PX = 44;
+const FLICK_MIN_PX = 20;
+const FLICK_VELOCITY_PX_PER_MS = 0.35;
+const GPU_SNAP_DURATION_MS = 220;
 
 function isMobileSheetViewport(): boolean {
   if (typeof window === 'undefined') return false;
@@ -43,6 +43,33 @@ function getViewportHeight(): number {
     : 800;
 }
 
+function parseTransitionDurationMs(raw: string | undefined): number {
+  if (!raw) return 0;
+  const first = raw.split(',')[0]?.trim() ?? '';
+  if (!first) return 0;
+  if (first.endsWith('ms')) {
+    const val = Number.parseFloat(first);
+    return Number.isFinite(val) ? val : 0;
+  }
+  if (first.endsWith('s')) {
+    const val = Number.parseFloat(first);
+    return Number.isFinite(val) ? val * 1000 : 0;
+  }
+  return 0;
+}
+
+function shouldRunGpuSnapAnimation(dialogEl: HTMLElement | null): boolean {
+  if (!dialogEl || typeof window === 'undefined') return false;
+  if (
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  ) {
+    return false;
+  }
+  const style = window.getComputedStyle(dialogEl);
+  return parseTransitionDurationMs(style.transitionDuration) > 0;
+}
+
 export interface BottomSheetDragOptions {
   isOpen: boolean;
   isClosing: boolean;
@@ -56,225 +83,176 @@ export interface BottomSheetDragOptions {
 }
 
 /**
- * Smooth 60/120fps interactive bottom-sheet drag gestures on mobile (< 640px).
- * Mutates DOM styles directly during pointermove (zero VDOM re-renders while
- * dragging), then smoothly transitions between `default` and `expanded` snaps.
+ * Lightweight gesture-triggered bottom sheet for mobile (< 640px).
+ *
+ * Performs ZERO DOM/layout mutations during `pointermove` so dragging never
+ * causes layout thrashing or jank on budget Android devices. Once a swipe up
+ * or down crosses the threshold, the sheet immediately animates to full screen,
+ * back to default, or dismisses using compositor-only `transform: translate3d`.
  */
 export function useBottomSheetDrag({
   isOpen,
   isClosing,
   dialogRef,
-  backdropRef,
   dragZoneRef,
   fitContentOnMobile = false,
   onInteractionStart,
   onDismiss,
 }: BottomSheetDragOptions) {
   const [snap, setSnap] = useState<BottomSheetSnap>('default');
-  const [exitFromPx, setExitFromPx] = useState(0);
 
   const defaultHeightRef = useRef<number>(0);
-  const cleanupTimerRef = useRef<number | null>(null);
+  const pendingExpandFromYRef = useRef<number | null>(null);
+  const animTimerRef = useRef<number | null>(null);
+  const animFrameRef = useRef<number | null>(null);
+  const isAnimatingCollapseRef = useRef(false);
   const dragStateRef = useRef<{
     pointerId: number;
     startY: number;
     startTime: number;
-    startHeight: number;
     startSnap: BottomSheetSnap;
-    lastTranslateY: number;
-    hadHeightDrag: boolean;
+    triggered: boolean;
   } | null>(null);
 
-  const clearCleanupTimer = useCallback(() => {
-    if (cleanupTimerRef.current !== null) {
-      window.clearTimeout(cleanupTimerRef.current);
-      cleanupTimerRef.current = null;
+  const clearPendingAnimations = useCallback(() => {
+    if (animTimerRef.current !== null) {
+      window.clearTimeout(animTimerRef.current);
+      animTimerRef.current = null;
     }
+    if (animFrameRef.current !== null && typeof cancelAnimationFrame === 'function') {
+      cancelAnimationFrame(animFrameRef.current);
+      animFrameRef.current = null;
+    }
+    isAnimatingCollapseRef.current = false;
   }, []);
 
-  const clearInlineDragStyles = useCallback(
-    (includeHeight = true) => {
-      const dialogEl = dialogRef.current;
-      const backdropEl = backdropRef.current;
-      if (dialogEl) {
-        dialogEl.style.transition = '';
-        dialogEl.style.transform = '';
-        dialogEl.style.borderTopLeftRadius = '';
-        dialogEl.style.borderTopRightRadius = '';
-        if (includeHeight) {
-          dialogEl.style.height = '';
-          dialogEl.style.maxHeight = '';
-        }
-      }
-      if (backdropEl) {
-        backdropEl.style.transition = '';
-        backdropEl.style.opacity = '';
-      }
-    },
-    [backdropRef, dialogRef],
-  );
+  const clearInlineTransform = useCallback(() => {
+    const dialogEl = dialogRef.current;
+    if (!dialogEl) return;
+    dialogEl.style.transition = '';
+    dialogEl.style.transform = '';
+  }, [dialogRef]);
 
   useEffect(() => {
     if (!isOpen) {
-      clearCleanupTimer();
+      clearPendingAnimations();
       dragStateRef.current = null;
       defaultHeightRef.current = 0;
-      clearInlineDragStyles(true);
+      pendingExpandFromYRef.current = null;
+      clearInlineTransform();
       setSnap('default');
-      setExitFromPx(0);
     }
-  }, [isOpen, clearCleanupTimer, clearInlineDragStyles]);
+  }, [isOpen, clearPendingAnimations, clearInlineTransform]);
 
-  useEffect(() => clearCleanupTimer, [clearCleanupTimer]);
+  useEffect(() => clearPendingAnimations, [clearPendingAnimations]);
 
-  const scheduleHeightClear = useCallback(() => {
-    clearCleanupTimer();
-    cleanupTimerRef.current = window.setTimeout(() => {
-      const dialogEl = dialogRef.current;
-      if (dialogEl && !dragStateRef.current) {
-        dialogEl.style.height = '';
-        dialogEl.style.maxHeight = '';
-        dialogEl.style.borderTopLeftRadius = '';
-        dialogEl.style.borderTopRightRadius = '';
-      }
-    }, SNAP_TRANSITION_CLEANUP_MS);
-  }, [clearCleanupTimer, dialogRef]);
+  // Pure-GPU FLIP expand animation: runs once right after switching to `expanded`
+  // by translating from the previous top offset to 0 (compositor-only, 0 layout frames).
+  useLayoutEffect(() => {
+    if (snap !== 'expanded') return;
+    const startOffsetY = pendingExpandFromYRef.current;
+    pendingExpandFromYRef.current = null;
+    if (startOffsetY === null || startOffsetY <= 8) return;
 
-  const finishDrag = useCallback(
-    (
-      deltaY: number,
-      elapsedMs: number,
-      startSnap: BottomSheetSnap,
-      startHeight: number,
-      lastTranslateY: number,
-      hadHeightDrag: boolean,
-    ) => {
-      const velocity = deltaY / Math.max(1, elapsedMs);
-      const dialogEl = dialogRef.current;
-      const backdropEl = backdropRef.current;
-      const viewportH = getViewportHeight();
-      const bodyEl = dialogEl?.querySelector<HTMLElement>(
-        '[data-testid="converter-modal-body"]',
-      );
-      const bodyInnerEl = bodyEl?.firstElementChild as HTMLElement | null;
-      const measuredNaturalH =
-        fitContentOnMobile && dragZoneRef.current && bodyEl && bodyInnerEl
-          ? (() => {
-              const headerH = dragZoneRef.current.getBoundingClientRect().height;
-              const innerH = bodyInnerEl.getBoundingClientRect().height;
-              if (headerH <= 0 || innerH <= 0) return 0;
-              const style = window.getComputedStyle(bodyEl);
-              const padY =
-                (Number.parseFloat(style.paddingTop) || 0) +
-                (Number.parseFloat(style.paddingBottom) || 0);
-              return Math.min(viewportH, Math.round(headerH + innerH + padY));
-            })()
-          : 0;
-      const targetDefaultH =
-        measuredNaturalH > 0
-          ? measuredNaturalH
-          : defaultHeightRef.current || Math.round(viewportH * 0.78);
+    const dialogEl = dialogRef.current;
+    if (!dialogEl || !shouldRunGpuSnapAnimation(dialogEl)) return;
 
-      dragStateRef.current = null;
+    clearPendingAnimations();
+    dialogEl.style.transition = 'none';
+    dialogEl.style.transform = `translate3d(0, ${Math.round(startOffsetY)}px, 0)`;
 
-      if (dialogEl) {
-        dialogEl.style.transition = '';
-      }
-      if (backdropEl) {
-        backdropEl.style.transition = '';
-      }
+    const raf =
+      typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: FrameRequestCallback) => window.setTimeout(() => cb(0), 0);
 
-      const dismissFromDrag = (offsetY: number) => {
-        setExitFromPx(Math.max(0, Math.round(offsetY)));
-        clearInlineDragStyles(true);
-        onDismiss();
-      };
+    animFrameRef.current = raf(() => {
+      animFrameRef.current = null;
+      if (!dialogRef.current) return;
+      // Commit start transform before enabling compositor transition.
+      void dialogRef.current.offsetHeight;
+      dialogRef.current.style.transition = '';
+      dialogRef.current.style.transform = 'translate3d(0, 0, 0)';
 
-      const snapToExpanded = () => {
-        if (dialogEl) {
-          dialogEl.style.transform = '';
-          dialogEl.style.borderTopLeftRadius = '0px';
-          dialogEl.style.borderTopRightRadius = '0px';
-          dialogEl.style.height = `${viewportH}px`;
-          dialogEl.style.maxHeight = `${viewportH}px`;
+      animTimerRef.current = window.setTimeout(() => {
+        animTimerRef.current = null;
+        if (dialogRef.current) {
+          dialogRef.current.style.transform = '';
         }
-        if (backdropEl) {
-          backdropEl.style.opacity = '';
-        }
-        setSnap('expanded');
-        scheduleHeightClear();
-      };
+      }, GPU_SNAP_DURATION_MS + 30);
+    });
+  }, [snap, dialogRef, clearPendingAnimations]);
 
-      const snapToDefault = () => {
-        if (dialogEl) {
-          dialogEl.style.transform = '';
-          dialogEl.style.borderTopLeftRadius = '';
-          dialogEl.style.borderTopRightRadius = '';
-          if (hadHeightDrag || startSnap === 'expanded') {
-            dialogEl.style.height = `${targetDefaultH}px`;
-            dialogEl.style.maxHeight = `${targetDefaultH}px`;
-            scheduleHeightClear();
-          } else {
-            dialogEl.style.height = '';
-            dialogEl.style.maxHeight = '';
+  const triggerExpand = useCallback(() => {
+    const dialogEl = dialogRef.current;
+    const rect = dialogEl?.getBoundingClientRect();
+    if (rect && rect.height > 0) {
+      defaultHeightRef.current = rect.height;
+      pendingExpandFromYRef.current = rect.top > 8 ? rect.top : null;
+    } else {
+      pendingExpandFromYRef.current = null;
+    }
+    setSnap('expanded');
+  }, [dialogRef]);
+
+  const triggerCollapseToDefault = useCallback(() => {
+    const dialogEl = dialogRef.current;
+    const viewportH = getViewportHeight();
+    const targetDefaultH =
+      defaultHeightRef.current > 0
+        ? defaultHeightRef.current
+        : Math.round(viewportH * 0.78);
+    const collapseOffsetY = Math.max(0, Math.round(viewportH - targetDefaultH));
+
+    if (
+      !dialogEl ||
+      collapseOffsetY <= 8 ||
+      !shouldRunGpuSnapAnimation(dialogEl)
+    ) {
+      clearPendingAnimations();
+      clearInlineTransform();
+      setSnap('default');
+      return;
+    }
+
+    // Slide the full-screen sheet down purely on GPU compositor, then commit `default`
+    // snap in a single frame with zero layout reflow during the animation.
+    clearPendingAnimations();
+    isAnimatingCollapseRef.current = true;
+    dialogEl.style.transition = '';
+    dialogEl.style.transform = `translate3d(0, ${collapseOffsetY}px, 0)`;
+
+    const finishCollapse = () => {
+      if (!isAnimatingCollapseRef.current) return;
+      isAnimatingCollapseRef.current = false;
+      clearPendingAnimations();
+      if (dialogRef.current) {
+        dialogRef.current.style.transition = 'none';
+        dialogRef.current.style.transform = '';
+      }
+      setSnap('default');
+      if (typeof requestAnimationFrame === 'function') {
+        animFrameRef.current = requestAnimationFrame(() => {
+          animFrameRef.current = null;
+          if (dialogRef.current) {
+            dialogRef.current.style.transition = '';
           }
-        }
-        if (backdropEl) {
-          backdropEl.style.opacity = '';
-        }
-        setSnap('default');
-      };
+        });
+      }
+    };
 
-      if (startSnap === 'default') {
-        if (
-          deltaY <= -EXPAND_DISTANCE_PX ||
-          (deltaY <= -24 && velocity <= -FLICK_VELOCITY_PX_PER_MS)
-        ) {
-          snapToExpanded();
-          return;
-        }
-        if (
-          deltaY >= DISMISS_DISTANCE_DEFAULT_PX ||
-          (deltaY >= 36 && velocity >= FLICK_VELOCITY_PX_PER_MS)
-        ) {
-          dismissFromDrag(lastTranslateY || deltaY);
-          return;
-        }
-        if (dialogEl && hadHeightDrag) {
-          dialogEl.style.height = `${startHeight}px`;
-          dialogEl.style.maxHeight = `${startHeight}px`;
-        }
-        snapToDefault();
-        return;
-      }
+    const handleTransitionEnd = (event: TransitionEvent) => {
+      if (event.target !== dialogEl || event.propertyName !== 'transform') return;
+      dialogEl.removeEventListener('transitionend', handleTransitionEnd);
+      finishCollapse();
+    };
+    dialogEl.addEventListener('transitionend', handleTransitionEnd);
 
-      // startSnap === 'expanded'
-      if (
-        deltaY >= DISMISS_DISTANCE_EXPANDED_PX ||
-        (deltaY >= 120 && velocity >= 0.75)
-      ) {
-        dismissFromDrag(lastTranslateY || deltaY);
-        return;
-      }
-      if (
-        deltaY >= COLLAPSE_DISTANCE_EXPANDED_PX ||
-        (deltaY >= 32 && velocity >= FLICK_VELOCITY_PX_PER_MS)
-      ) {
-        snapToDefault();
-        return;
-      }
-      snapToExpanded();
-    },
-    [
-      backdropRef,
-      clearInlineDragStyles,
-      dialogRef,
-      dragZoneRef,
-      fitContentOnMobile,
-      onDismiss,
-      scheduleHeightClear,
-    ],
-  );
+    animTimerRef.current = window.setTimeout(() => {
+      dialogEl.removeEventListener('transitionend', handleTransitionEnd);
+      finishCollapse();
+    }, GPU_SNAP_DURATION_MS + 30);
+  }, [clearInlineTransform, clearPendingAnimations, dialogRef]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -282,7 +260,9 @@ export function useBottomSheetDrag({
     if (!zoneEl) return;
 
     const handlePointerDown = (event: PointerEvent) => {
-      if (isClosing || !isMobileSheetViewport()) return;
+      if (isClosing || isAnimatingCollapseRef.current || !isMobileSheetViewport()) {
+        return;
+      }
       if (
         event.button !== undefined &&
         event.button !== 0 &&
@@ -293,130 +273,44 @@ export function useBottomSheetDrag({
       if (isInteractiveTarget(event.target)) return;
 
       onInteractionStart?.();
-      clearCleanupTimer();
-
-      const dialogEl = dialogRef.current;
-      const backdropEl = backdropRef.current;
-      const viewportH = getViewportHeight();
-      const measuredHeight = dialogEl?.getBoundingClientRect().height || 0;
-      const startHeight =
-        measuredHeight > 0
-          ? measuredHeight
-          : snap === 'expanded'
-            ? viewportH
-            : Math.round(viewportH * 0.78);
-
-      if (snap === 'default' && measuredHeight > 0) {
-        defaultHeightRef.current = measuredHeight;
-      } else if (snap === 'default' && defaultHeightRef.current === 0) {
-        defaultHeightRef.current = startHeight;
-      }
-
-      if (dialogEl) {
-        dialogEl.style.transition = 'none';
-      }
-      if (backdropEl) {
-        backdropEl.style.transition = 'none';
-      }
 
       dragStateRef.current = {
         pointerId: event.pointerId ?? 0,
         startY: event.clientY,
         startTime: Date.now(),
-        startHeight,
         startSnap: snap,
-        lastTranslateY: 0,
-        hadHeightDrag: false,
+        triggered: false,
       };
-      setExitFromPx(0);
     };
 
     const handlePointerMove = (event: PointerEvent) => {
       const state = dragStateRef.current;
       const pid = event.pointerId ?? 0;
-      if (!state || state.pointerId !== pid) return;
+      if (!state || state.pointerId !== pid || state.triggered) return;
 
-      const dialogEl = dialogRef.current;
-      const backdropEl = backdropRef.current;
-      if (!dialogEl) return;
-
-      const viewportH = getViewportHeight();
       const deltaY = event.clientY - state.startY;
 
+      // Gesture-trigger only: ZERO DOM/style mutations while moving finger.
       if (state.startSnap === 'default') {
-        if (deltaY < 0) {
-          const nextH = Math.min(viewportH, state.startHeight + Math.abs(deltaY));
-          const range = Math.max(1, viewportH - state.startHeight);
-          const progress = Math.min(1, (nextH - state.startHeight) / range);
-          const radius = Math.round(24 * (1 - progress));
-
-          state.hadHeightDrag = true;
-          state.lastTranslateY = 0;
-
-          dialogEl.style.transform = '';
-          dialogEl.style.height = `${nextH}px`;
-          dialogEl.style.maxHeight = `${nextH}px`;
-          dialogEl.style.borderTopLeftRadius = `${radius}px`;
-          dialogEl.style.borderTopRightRadius = `${radius}px`;
-          if (backdropEl) backdropEl.style.opacity = '';
+        if (deltaY <= -SWIPE_EXPAND_PX) {
+          state.triggered = true;
+          dragStateRef.current = null;
+          triggerExpand();
           return;
         }
-
-        state.lastTranslateY = deltaY;
-        if (state.hadHeightDrag) {
-          dialogEl.style.height = '';
-          dialogEl.style.maxHeight = '';
-          dialogEl.style.borderTopLeftRadius = '';
-          dialogEl.style.borderTopRightRadius = '';
-          state.hadHeightDrag = false;
-        }
-        dialogEl.style.transform = `translate3d(0, ${deltaY}px, 0)`;
-        if (backdropEl) {
-          backdropEl.style.opacity = String(Math.max(0.2, 1 - deltaY / 360));
+        if (deltaY >= SWIPE_DISMISS_PX) {
+          state.triggered = true;
+          dragStateRef.current = null;
+          onDismiss();
         }
         return;
       }
 
       // state.startSnap === 'expanded'
-      if (deltaY <= 0) {
-        state.lastTranslateY = 0;
-        dialogEl.style.transform = '';
-        dialogEl.style.height = `${viewportH}px`;
-        dialogEl.style.maxHeight = `${viewportH}px`;
-        dialogEl.style.borderTopLeftRadius = '0px';
-        dialogEl.style.borderTopRightRadius = '0px';
-        if (backdropEl) backdropEl.style.opacity = '';
-        return;
-      }
-
-      const targetDefaultH =
-        defaultHeightRef.current || Math.round(viewportH * 0.78);
-      const collapseRange = Math.max(1, viewportH - targetDefaultH);
-      state.hadHeightDrag = true;
-
-      if (deltaY <= collapseRange) {
-        const nextH = Math.max(targetDefaultH, viewportH - deltaY);
-        const progress = Math.min(1, deltaY / collapseRange);
-        const radius = Math.round(24 * progress);
-
-        state.lastTranslateY = 0;
-        dialogEl.style.transform = '';
-        dialogEl.style.height = `${nextH}px`;
-        dialogEl.style.maxHeight = `${nextH}px`;
-        dialogEl.style.borderTopLeftRadius = `${radius}px`;
-        dialogEl.style.borderTopRightRadius = `${radius}px`;
-        if (backdropEl) backdropEl.style.opacity = '';
-      } else {
-        const extra = deltaY - collapseRange;
-        state.lastTranslateY = extra;
-        dialogEl.style.height = `${targetDefaultH}px`;
-        dialogEl.style.maxHeight = `${targetDefaultH}px`;
-        dialogEl.style.borderTopLeftRadius = '24px';
-        dialogEl.style.borderTopRightRadius = '24px';
-        dialogEl.style.transform = `translate3d(0, ${extra}px, 0)`;
-        if (backdropEl) {
-          backdropEl.style.opacity = String(Math.max(0.2, 1 - extra / 360));
-        }
+      if (deltaY >= SWIPE_COLLAPSE_PX) {
+        state.triggered = true;
+        dragStateRef.current = null;
+        triggerCollapseToDefault();
       }
     };
 
@@ -424,15 +318,35 @@ export function useBottomSheetDrag({
       const state = dragStateRef.current;
       const pid = event.pointerId ?? 0;
       if (!state || state.pointerId !== pid) return;
-      const finalDeltaY = event.clientY - state.startY;
-      finishDrag(
-        finalDeltaY,
-        Date.now() - state.startTime,
-        state.startSnap,
-        state.startHeight,
-        state.lastTranslateY,
-        state.hadHeightDrag,
-      );
+      dragStateRef.current = null;
+      if (state.triggered) return;
+
+      const deltaY = event.clientY - state.startY;
+      const elapsedMs = Math.max(1, Date.now() - state.startTime);
+      const velocity = deltaY / elapsedMs;
+
+      // Support quick flicks even if distance was slightly under threshold.
+      if (state.startSnap === 'default') {
+        if (
+          deltaY <= -SWIPE_EXPAND_PX ||
+          (deltaY <= -FLICK_MIN_PX && velocity <= -FLICK_VELOCITY_PX_PER_MS)
+        ) {
+          triggerExpand();
+        } else if (
+          deltaY >= SWIPE_DISMISS_PX ||
+          (deltaY >= FLICK_MIN_PX && velocity >= FLICK_VELOCITY_PX_PER_MS)
+        ) {
+          onDismiss();
+        }
+        return;
+      }
+
+      if (
+        deltaY >= SWIPE_COLLAPSE_PX ||
+        (deltaY >= FLICK_MIN_PX && velocity >= FLICK_VELOCITY_PX_PER_MS)
+      ) {
+        triggerCollapseToDefault();
+      }
     };
 
     const handlePointerCancel = (event: PointerEvent) => {
@@ -440,11 +354,10 @@ export function useBottomSheetDrag({
       const pid = event.pointerId ?? 0;
       if (!state || state.pointerId !== pid) return;
       dragStateRef.current = null;
-      clearInlineDragStyles(true);
     };
 
     zoneEl.addEventListener('pointerdown', handlePointerDown);
-    window.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointermove', handlePointerMove, { passive: true });
     window.addEventListener('pointerup', handlePointerUp);
     window.addEventListener('pointercancel', handlePointerCancel);
 
@@ -458,13 +371,11 @@ export function useBottomSheetDrag({
     isOpen,
     isClosing,
     snap,
-    dialogRef,
-    backdropRef,
     dragZoneRef,
     onInteractionStart,
-    clearCleanupTimer,
-    clearInlineDragStyles,
-    finishDrag,
+    onDismiss,
+    triggerExpand,
+    triggerCollapseToDefault,
   ]);
 
   const defaultMaxHeightClass = fitContentOnMobile
@@ -476,10 +387,7 @@ export function useBottomSheetDrag({
       ? 'h-[100dvh] max-h-[100dvh] rounded-none sm:h-auto sm:max-h-[90vh] sm:rounded-[24px]'
       : `${defaultMaxHeightClass} rounded-t-3xl rounded-b-none sm:max-h-[90vh] sm:rounded-[24px]`;
 
-  const sheetStyle: Record<string, string | number | undefined> =
-    isClosing && exitFromPx > 0
-      ? { '--sheet-exit-from': `${exitFromPx}px` }
-      : {};
+  const sheetStyle: Record<string, string | number | undefined> = {};
 
   return {
     snap,

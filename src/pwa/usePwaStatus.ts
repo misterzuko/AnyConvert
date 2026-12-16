@@ -370,10 +370,11 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   const canTriggerNativeInstall = !installed && hasNativePrompt;
   const canInstall = !installed && (hasNativePrompt || isIosInstallHint);
   const showInstallPrompt = canInstall && !installDismissed;
+  const isFullOfflineInstalled = installed && offlineReady;
 
   return {
     isOffline,
-    showOfflineToast: isOffline && !offlineDismissed,
+    showOfflineToast: isOffline && !offlineDismissed && !isFullOfflineInstalled,
     dismissOffline,
     needRefresh,
     isUpdating,

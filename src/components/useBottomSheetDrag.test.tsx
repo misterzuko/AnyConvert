@@ -117,10 +117,11 @@ describe('Interactive bottom sheet drag gestures', () => {
     expect(dialog.className.split(' ')).toContain('max-h-[100dvh]');
     expect(dialog.className.split(' ')).not.toContain('h-[100dvh]');
 
-    // Drag up past threshold -> expands to full screen
+    // Swipe up past threshold -> immediately snaps to full screen without per-frame height mutation
     sendPointer(handle, 'pointerdown', { pointerId: 1, clientY: 300 });
     sendPointer(window, 'pointermove', { pointerId: 1, clientY: 220 });
-    expect(dialog.style.height).not.toBe('');
+    expect(dialog.style.height).toBe('');
+    expect(dialog.getAttribute('data-sheet-snap')).toBe('expanded');
     sendPointer(window, 'pointerup', { pointerId: 1, clientY: 210 });
 
     expect(dialog.getAttribute('data-sheet-snap')).toBe('expanded');
@@ -131,13 +132,13 @@ describe('Interactive bottom sheet drag gestures', () => {
     expect(modalBody.className).toContain('flex-col');
     expect(modalBody.firstElementChild?.className).toContain('my-auto');
 
-    // Drag down moderately from full screen -> collapses back to default ("urung" from full screen)
+    // Swipe down from full screen -> collapses back to default without layout-thrashing inline styles
     const nowSpy = vi.spyOn(Date, 'now');
     nowSpy.mockReturnValue(1000);
     sendPointer(handle, 'pointerdown', { pointerId: 2, clientY: 40 });
     sendPointer(window, 'pointermove', { pointerId: 2, clientY: 120 });
-    expect(dialog.style.height).toBe('764px');
-    expect(dialog.style.borderTopLeftRadius).toBe('10px');
+    expect(dialog.style.height).toBe('');
+    expect(dialog.style.borderTopLeftRadius).toBe('');
     nowSpy.mockReturnValue(1500);
     sendPointer(window, 'pointerup', { pointerId: 2, clientY: 120 });
 
@@ -145,13 +146,14 @@ describe('Interactive bottom sheet drag gestures', () => {
     expect(dialog.className).toContain('max-h-[100dvh]');
     expect(dialog.style.transform).toBe('');
 
-    // Short drag down from default (< 90px & slow) -> snaps back ("urung") without closing
+    // Short slow movement down from default (< 44px) -> zero DOM mutation and does not close
     nowSpy.mockReturnValue(2000);
     sendPointer(handle, 'pointerdown', { pointerId: 3, clientY: 300 });
-    sendPointer(window, 'pointermove', { pointerId: 3, clientY: 330 });
-    expect(dialog.style.transform).toBe('translate3d(0, 30px, 0)');
+    sendPointer(window, 'pointermove', { pointerId: 3, clientY: 320 });
+    expect(dialog.style.transform).toBe('');
+    expect(dialog.style.height).toBe('');
     nowSpy.mockReturnValue(2500);
-    sendPointer(window, 'pointerup', { pointerId: 3, clientY: 330 });
+    sendPointer(window, 'pointerup', { pointerId: 3, clientY: 320 });
 
     expect(screen.getByTestId('converter-modal')).toBeTruthy();
     expect(dialog.style.transform).toBe('');

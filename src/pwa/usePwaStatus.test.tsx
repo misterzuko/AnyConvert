@@ -313,6 +313,14 @@ describe('usePwaStatus', () => {
     expect(repeatResult.current.isCachingOffline).toBe(false);
     expect(repeatResult.current.offlineReady).toBe(true);
     expect(repeatResult.current.showOfflineReadyToast).toBe(false);
+
+    // Going offline when full offline resources are installed should NOT show the "Offline Mode" banner
+    act(() => {
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    expect(repeatResult.current.isOffline).toBe(true);
+    expect(repeatResult.current.showOfflineToast).toBe(false);
   });
 
   it('tracks live cachingProgress and auto-resumes when reconnecting after partial download failure', async () => {
