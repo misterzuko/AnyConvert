@@ -11,7 +11,7 @@ export const id: TranslationDictionary = {
   controls: {
     searchLabel: 'Cari konverter',
     searchPlaceholder: 'Cari konverter atau format...',
-    searchAction: 'Cari',
+    searchAction: 'Cari Cepat',
     clearSearchLabel: 'Hapus pencarian',
     fileTypeGroupLabel: 'Pilih jenis file asal',
     moreFormats: 'Lainnya',
@@ -19,6 +19,28 @@ export const id: TranslationDictionary = {
     selectFileTypeHint: 'Pilih jenis file di atas untuk menampilkan konverter.',
     convertersRegionLabel: 'Konverter tersedia',
     languageSwitcherLabel: 'Bahasa',
+  },
+  frequentSearch: {
+    title: 'Paling Sering Dicari',
+    closeLabel: 'Tutup pintasan',
+    scannerModalTitle: 'Scanner',
+    items: {
+      'scanner-pdf': {
+        title: 'Scanner',
+      },
+      'pdf-to-docs': {
+        title: 'PDF ke Word',
+      },
+      'docx-to-pdf': {
+        title: 'Word ke PDF',
+      },
+      'xlsx-to-pdf': {
+        title: 'Dokumen XLSX',
+      },
+      'pdf-to-jpg': {
+        title: 'PDF ke JPG',
+      },
+    },
   },
   categories: {
     pdf: 'PDF',
@@ -52,6 +74,11 @@ export const id: TranslationDictionary = {
     comingSoonNote: 'Konversi lokal di browser — segera hadir.',
     closeAriaLabel: 'Tutup dialog',
     dismissButton: 'Tutup',
+    loadingConverter: 'Memuat konverter...',
+    loadFailedTitle: 'Gagal memuat konverter',
+    loadFailedOffline:
+      'Konverter ini belum tersimpan untuk mode offline. Hubungkan ke internet lalu coba lagi.',
+    retryButton: 'Coba Lagi',
   },
   lookMoreModal: {
     title: 'Semua Ekstensi File',
@@ -89,6 +116,7 @@ export const id: TranslationDictionary = {
     finalizing: 'Menyelesaikan...',
     successTitle: 'Konversi selesai',
     downloadFile: 'Unduh',
+    shareFile: 'Bagikan',
     downloadAllZip: 'Unduh Semua (.zip)',
     copyMarkdown: 'Salin Markdown',
     copyText: 'Salin Teks',

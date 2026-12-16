@@ -8,7 +8,7 @@ describe('Footer', () => {
     window.localStorage.clear();
   });
 
-  it('pins flush to the bottom on mobile and resets to static on sm+ viewports', () => {
+  it('stays in normal document flow on mobile and desktop with safe-area bottom padding', () => {
     render(
       <I18nProvider>
         <Footer />
@@ -18,14 +18,11 @@ describe('Footer', () => {
     const footer = screen.getByRole('contentinfo');
     const classes = footer.className.split(/\s+/);
 
-    expect(classes).toContain('fixed');
-    expect(classes).toContain('inset-x-0');
-    expect(classes).toContain('bottom-0');
-    expect(classes).toContain('z-30');
+    expect(classes).not.toContain('fixed');
+    expect(classes).not.toContain('bottom-0');
+    expect(classes).toContain('mt-auto');
     expect(classes).toContain('border-slate-300/60');
-    expect(classes).toContain('bg-[var(--bg-canvas)]');
-    expect(classes).toContain('sm:static');
-    expect(classes).toContain('sm:mt-auto');
+    expect(classes).toContain('bg-transparent');
     expect(footer.className).toContain('env(safe-area-inset-bottom');
   });
 

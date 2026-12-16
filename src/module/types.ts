@@ -52,8 +52,20 @@ export class ConverterError extends Error {
   }
 }
 
+export interface ImageToPdfPreset {
+  colorMode?: 'normal' | 'bw-scanner';
+  pageSize?: 'auto' | 'a4' | 'letter';
+  /** Optional list of accepted raster formats (e.g. ['jpg', 'png'] for document scanner). */
+  acceptFormats?: readonly ('jpg' | 'png' | 'avif')[];
+  /** Distinguishes preset variants when keying Modal View instances. */
+  presetKey?: string;
+  /** Optional custom title shown in the ConverterModal header. */
+  titleOverride?: string;
+}
+
 export interface ConverterModuleViewProps {
   onClose?: () => void;
+  preset?: ImageToPdfPreset;
 }
 
 export interface ConverterModule<TOptions = Record<string, unknown>> {

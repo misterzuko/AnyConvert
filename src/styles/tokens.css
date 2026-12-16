@@ -287,6 +287,53 @@ body {
   }
 }
 
+@keyframes clay-modal-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+}
+
+@keyframes clay-sheet-in {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes clay-sheet-out {
+  from {
+    transform: translateY(var(--sheet-exit-from, 0px));
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+
+@keyframes clay-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes clay-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
 .connector-path-animate {
   stroke-dasharray: 1;
   stroke-dashoffset: 1;
@@ -311,14 +358,178 @@ body {
   animation: clay-modal-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
+.clay-modal-exit {
+  animation: clay-modal-out 180ms cubic-bezier(0.4, 0, 1, 1) forwards;
+}
+
+.clay-backdrop-enter {
+  animation: clay-backdrop-in 200ms ease-out both;
+}
+
+.clay-backdrop-exit {
+  animation: clay-backdrop-out 180ms ease-in forwards;
+}
+
+@media (max-width: 639px) {
+  .clay-sheet-enter {
+    animation: clay-sheet-in 260ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    will-change: transform;
+  }
+
+  .clay-sheet-exit {
+    animation: clay-sheet-out 220ms cubic-bezier(0.32, 0.72, 0, 1) forwards;
+    will-change: transform;
+  }
+
+  .clay-sheet-transition {
+    transition:
+      transform 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      max-height 280ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-radius 240ms cubic-bezier(0.22, 1, 0.36, 1);
+    will-change: transform;
+  }
+
+  .clay-backdrop-transition {
+    transition: opacity 220ms ease-out;
+  }
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Mobile-lite rendering profile: crisp single-layer elevation without GPU-heavy multi-layer blur shadows */
+@media (max-width: 767px) {
+  :root {
+    --shadow-clay: 0 3px 10px rgba(139, 161, 189, 0.22);
+    --shadow-clay-hover: 0 4px 12px rgba(130, 154, 184, 0.26);
+    --shadow-clay-pill: 0 2px 6px rgba(145, 166, 193, 0.2);
+    --shadow-clay-recessed: inset 0 1px 3px rgba(164, 184, 210, 0.36);
+    --shadow-clay-tile: 0 2px 6px rgba(154, 174, 201, 0.2);
+  }
+
+  .clay-pill-active {
+    box-shadow: 0 2px 8px rgba(37, 99, 235, 0.16);
+  }
+
+  .clay-pill-danger {
+    box-shadow: 0 2px 8px rgba(220, 38, 38, 0.12);
+  }
+
+  .clay-card-enter {
+    animation-duration: 160ms;
+    animation-delay: 0ms !important;
+  }
+}
+
+@media (hover: none) {
+  .clay-card:hover {
+    background-color: var(--surface-clay);
+    border-color: var(--border-rim);
+    box-shadow: var(--shadow-clay);
+    transform: none;
+  }
+}
+
+@keyframes snow-fall-drift {
+  0% {
+    transform: translate3d(0, -10vh, 0);
+    opacity: 0;
+  }
+  10% {
+    opacity: var(--snow-alpha, 0.8);
+  }
+  44% {
+    transform: translate3d(var(--snow-sway, 16px), 34vh, 0);
+    opacity: var(--snow-alpha, 0.8);
+  }
+  74% {
+    transform: translate3d(calc(var(--snow-sway, 16px) * -0.55), 68vh, 0);
+    opacity: calc(var(--snow-alpha, 0.8) * 0.42);
+  }
+  100% {
+    transform: translate3d(var(--snow-sway, 16px), 96vh, 0);
+    opacity: 0;
+  }
+}
+
+.snow-overlay-mask {
+  -webkit-mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.88) 48%,
+    rgba(0, 0, 0, 0.36) 80%,
+    transparent 96%
+  );
+  mask-image: linear-gradient(
+    to bottom,
+    rgba(0, 0, 0, 1) 0%,
+    rgba(0, 0, 0, 0.88) 48%,
+    rgba(0, 0, 0, 0.36) 80%,
+    transparent 96%
+  );
+}
+
+.snow-flake {
+  position: absolute;
+  top: 0;
+  width: calc(var(--snow-size, 10px) * var(--snow-scale, 1));
+  height: calc(var(--snow-size, 10px) * var(--snow-scale, 1));
+  will-change: transform, opacity;
+  animation-name: snow-fall-drift;
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+@media (min-width: 640px) {
+  .snow-overlay-mask {
+    --snow-scale: 1.2;
+  }
+}
+
+@media (min-width: 768px) {
+  .snow-overlay-mask {
+    --snow-scale: 1.45;
+  }
+}
+
+.snow-flake-far {
+  border-radius: 9999px;
+  background-color: rgba(148, 178, 214, 0.48);
+}
+
+.snow-flake-mid {
+  border-radius: 9999px;
+  background-color: rgba(168, 198, 234, 0.62);
+}
+
+.snow-flake-near {
+  color: rgba(128, 168, 218, 0.68);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .connector-path-animate,
   .connector-dot-animate,
   .clay-card-enter,
   .clay-toast-enter,
-  .clay-modal-enter {
+  .clay-modal-enter,
+  .clay-modal-exit,
+  .clay-sheet-enter,
+  .clay-sheet-exit,
+  .clay-backdrop-enter,
+  .clay-backdrop-exit {
     animation: none !important;
     stroke-dashoffset: 0 !important;
     opacity: 1 !important;
+  }
+
+  .snow-overlay-mask {
+    display: none !important;
   }
 }

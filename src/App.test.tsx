@@ -1,14 +1,16 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { fireEvent, render, screen, within } from '@testing-library/preact';
 import { App } from './App';
+import { clearConverterModuleCache } from './module/registry';
 
 describe('AnyConvert App integration', () => {
   beforeEach(() => {
     window.localStorage.clear();
     document.documentElement.lang = '';
+    clearConverterModuleCache();
   });
 
-  it('opens the active PDF converter modal with Upload File button and preserves locale across EN/ID toggle', () => {
+  it('opens the active PDF converter modal with Upload File button and preserves locale across EN/ID toggle', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /^PDF$/i }));
@@ -27,13 +29,15 @@ describe('AnyConvert App integration', () => {
 
     const dialog = screen.getByTestId('converter-modal');
     expect(within(dialog).getByText('PDF to DOCS')).toBeTruthy();
-    expect(within(dialog).getByTestId('upload-file-button')).toBeTruthy();
+    expect(
+      await within(dialog).findByTestId('upload-file-button', {}, { timeout: 5000 }),
+    ).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tutup dialog' }));
     expect(screen.queryByTestId('converter-modal')).toBeNull();
   });
 
-  it('opens the active ZIP to RAR converter modal when searching and clicking ZIP to RAR', () => {
+  it('opens the active ZIP to RAR converter modal when searching and clicking ZIP to RAR', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByTestId('language-menu-button'));
@@ -48,7 +52,9 @@ describe('AnyConvert App integration', () => {
 
     const dialog = screen.getByTestId('converter-modal');
     expect(within(dialog).getByText('ZIP to RAR')).toBeTruthy();
-    expect(within(dialog).getByTestId('upload-file-button')).toBeTruthy();
+    expect(
+      await within(dialog).findByTestId('upload-file-button', {}, { timeout: 5000 }),
+    ).toBeTruthy();
 
     fireEvent.click(within(dialog).getByRole('button', { name: 'Tutup dialog' }));
     expect(screen.queryByTestId('converter-modal')).toBeNull();

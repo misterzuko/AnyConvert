@@ -36,6 +36,8 @@ export interface ImageToPdfOptions {
   pageSize?: ImagePdfPageSize;
   /** Merge all selected images into a single multi-page PDF (default true). */
   merge?: boolean;
+  /** Optional override list of allowed source raster formats (defaults to [sourceFormat]). */
+  acceptFormats?: readonly ImageToPdfSourceFormat[];
 }
 
 const PAGE_DIMENSIONS: Record<'a4' | 'letter', [number, number]> = {
@@ -368,12 +370,17 @@ export async function convertImagesToPdf(
     throw new ConverterError('EMPTY_FILE', 'No image files provided');
   }
 
+  const allowedFormats: readonly ImageToPdfSourceFormat[] =
+    options.acceptFormats && options.acceptFormats.length > 0
+      ? options.acceptFormats
+      : [sourceFormat];
+
   let totalBytes = 0;
   for (const file of files) {
-    if (!isLikelyRasterFile(file, sourceFormat)) {
+    if (!allowedFormats.some((fmt) => isLikelyRasterFile(file, fmt))) {
       throw new ConverterError(
         'INVALID_FILE_TYPE',
-        `Expected ${sourceFormat} file`,
+        `Expected ${allowedFormats.join(' or ')} file`,
       );
     }
     if (file.size === 0) {
@@ -427,9 +434,11 @@ export async function convertImagesToPdf(
       percent: Math.round(12 + (i / total) * 76),
     });
 
+    const detectedFormat =
+      allowedFormats.find((fmt) => isLikelyRasterFile(file, fmt)) ?? sourceFormat;
     const rendered = await renderImagePageBytes(
       file,
-      sourceFormat,
+      detectedFormat,
       colorMode,
       signal,
     );

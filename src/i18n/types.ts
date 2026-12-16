@@ -69,6 +69,17 @@ export type ConverterToolId =
   | 'tar-to-zip'
   | 'tar-to-rar';
 
+export type FrequentShortcutId =
+  | 'scanner-pdf'
+  | 'pdf-to-docs'
+  | 'docx-to-pdf'
+  | 'xlsx-to-pdf'
+  | 'pdf-to-jpg';
+
+export interface FrequentShortcutCopy {
+  title: string;
+}
+
 export interface TranslationDictionary {
   brand: {
     name: string;
@@ -89,6 +100,12 @@ export interface TranslationDictionary {
     convertersRegionLabel: string;
     languageSwitcherLabel: string;
   };
+  frequentSearch: {
+    title: string;
+    closeLabel: string;
+    scannerModalTitle: string;
+    items: Record<FrequentShortcutId, FrequentShortcutCopy>;
+  };
   categories: Record<SourceCategory, string>;
   status: {
     comingSoon: string;
@@ -102,6 +119,10 @@ export interface TranslationDictionary {
     comingSoonNote: string;
     closeAriaLabel: string;
     dismissButton: string;
+    loadingConverter: string;
+    loadFailedTitle: string;
+    loadFailedOffline: string;
+    retryButton: string;
   };
   lookMoreModal: {
     title: string;
@@ -138,6 +159,7 @@ export interface TranslationDictionary {
     finalizing: string;
     successTitle: string;
     downloadFile: string;
+    shareFile: string;
     downloadAllZip: string;
     copyMarkdown: string;
     copyText: string;

@@ -9,6 +9,7 @@ import {
   FileArchive,
   Loader2,
   RefreshCw,
+  Share2,
   Upload,
 } from 'lucide-preact';
 import { EXTENSION_ASSETS } from '../../data/converters';
@@ -26,6 +27,7 @@ import {
   type ProgressCallback,
 } from '../types';
 import { ConversionProgressPanel } from './ConversionProgressPanel';
+import { getMaxPreviewThumbnails } from './limits';
 import { MergeOutputToggle } from './MergeOutputToggle';
 import { SelectedFilesPanel, type SelectedFileItem } from './SelectedFilesPanel';
 import { useConversionLifecycle } from './useConversionLifecycle';
@@ -70,6 +72,27 @@ function formatDuration(seconds: number): string {
   const mins = Math.floor(safe / 60);
   const secs = safe % 60;
   return `${mins}:${String(secs).padStart(2, '0')}`;
+}
+
+function toShareableFile(artifact: ConvertedArtifact): File {
+  return new File([artifact.blob], artifact.fileName, {
+    type: artifact.mimeType || artifact.blob.type || 'application/octet-stream',
+  });
+}
+
+function canNativeShareArtifact(artifact: ConvertedArtifact): boolean {
+  if (
+    typeof navigator === 'undefined' ||
+    typeof navigator.share !== 'function' ||
+    typeof navigator.canShare !== 'function'
+  ) {
+    return false;
+  }
+  try {
+    return navigator.canShare({ files: [toShareableFile(artifact)] });
+  } catch {
+    return false;
+  }
 }
 
 export function ConverterShell({
@@ -121,12 +144,16 @@ export function ConverterShell({
     if (!multiple || typeof URL.createObjectURL !== 'function') {
       return map;
     }
+    const maxPreviews = getMaxPreviewThumbnails();
+    let count = 0;
     for (const item of selectedItems) {
+      if (count >= maxPreviews) break;
       if (
         item.file.type.startsWith('image/') ||
         /\.(avif|webp|png|jpe?g|gif|svg)$/i.test(item.file.name)
       ) {
         map.set(item.id, URL.createObjectURL(item.file));
+        count += 1;
       }
     }
     return map;
@@ -146,9 +173,14 @@ export function ConverterShell({
       return new Map<string, string>();
     }
     const map = new Map<string, string>();
+    const maxImagePreviews = getMaxPreviewThumbnails();
+    let imageCount = 0;
     for (const artifact of result.artifacts) {
-      if (
-        artifact.mimeType.startsWith('image/') ||
+      if (artifact.mimeType.startsWith('image/')) {
+        if (imageCount >= maxImagePreviews) continue;
+        map.set(artifact.fileName, URL.createObjectURL(artifact.blob));
+        imageCount += 1;
+      } else if (
         artifact.mimeType.startsWith('audio/') ||
         artifact.mimeType.startsWith('video/')
       ) {
@@ -343,6 +375,22 @@ export function ConverterShell({
     downloadBlob(artifact.blob, artifact.fileName);
   };
 
+  const handleShareArtifact = async (artifact: ConvertedArtifact) => {
+    if (typeof navigator === 'undefined' || typeof navigator.share !== 'function') {
+      return;
+    }
+    try {
+      await navigator.share({
+        files: [toShareableFile(artifact)],
+        title: artifact.fileName,
+      });
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') {
+        return;
+      }
+    }
+  };
+
   const handleDownloadAllZip = async () => {
     if (!result || result.artifacts.length === 0 || isZipping) return;
     setIsZipping(true);
@@ -435,31 +483,31 @@ export function ConverterShell({
           onDragOver={handleDragOver}
           onDragLeave={handleDragLeave}
           onDrop={handleDrop}
-          className="clay-recessed p-2.5 transition-colors"
+          className="clay-recessed p-2 transition-colors sm:p-2.5"
         >
           <div
-            className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-5 py-7 text-center transition-colors ${
+            className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-4 py-4 text-center transition-colors sm:px-5 sm:py-7 ${
               isDragging
                 ? 'border-blue-500 bg-white/75'
                 : 'border-slate-300/80 bg-white/30'
             }`}
           >
-            <span className="clay-tile mb-3 flex h-12 w-12 items-center justify-center p-2">
+            <span className="clay-tile mb-2 flex h-10 w-10 items-center justify-center p-1.5 sm:mb-3 sm:h-12 sm:w-12 sm:p-2">
               <img
                 src={sourceAsset.src}
                 alt=""
                 aria-hidden="true"
-                className="h-8 w-8 object-contain"
+                className="h-7 w-7 object-contain sm:h-8 sm:w-8"
                 decoding="async"
               />
             </span>
-            <p className="text-sm font-semibold text-slate-900">
+            <p className="hidden text-sm font-semibold text-slate-900 sm:block">
               {(multiple
                 ? t.converter.dropzoneTitleMultipleFormat
                 : t.converter.dropzoneTitleFormat
               ).replace('{format}', sourceAsset.label)}
             </p>
-            <p className="mt-1 text-xs text-slate-500">
+            <p className="mt-0.5 text-xs text-slate-500 sm:mt-1">
               {(multiple
                 ? t.converter.dropzoneHintMultipleFormat
                 : t.converter.dropzoneHintFormat
@@ -469,7 +517,7 @@ export function ConverterShell({
               type="button"
               onClick={handleOpenFilePicker}
               data-testid="upload-file-button"
-              className="clay-pill clay-pill-active clay-focus mt-4 inline-flex cursor-pointer items-center gap-2 px-5 py-2.5 text-sm font-semibold"
+              className="clay-pill clay-pill-active clay-focus mt-3 inline-flex min-h-12 w-full cursor-pointer items-center justify-center gap-2 px-5 py-2.5 text-sm font-semibold sm:mt-4 sm:min-h-0 sm:w-auto"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               <span>{t.converter.uploadButton}</span>
@@ -646,6 +694,7 @@ export function ConverterShell({
               >
                 {result.artifacts.map((artifact) => {
                   const previewUrl = previewUrls.get(artifact.fileName);
+                  const showShare = canNativeShareArtifact(artifact);
                   return (
                     <div
                       key={artifact.fileName}
@@ -661,7 +710,17 @@ export function ConverterShell({
                             className="max-h-full max-w-full object-contain"
                           />
                         </div>
-                      ) : null}
+                      ) : (
+                        <div className="flex h-20 items-center justify-center rounded-xl bg-slate-100/70">
+                          <img
+                            src={targetAsset.src}
+                            alt=""
+                            aria-hidden="true"
+                            className="h-8 w-8 object-contain opacity-80"
+                            decoding="async"
+                          />
+                        </div>
+                      )}
 
                       <div className="flex items-center justify-between gap-2">
                         <div className="min-w-0">
@@ -676,15 +735,30 @@ export function ConverterShell({
                           </p>
                         </div>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadArtifact(artifact)}
-                          data-testid="download-result-button"
-                          className="clay-pill clay-pill-active clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold"
-                        >
-                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>{t.converter.downloadFile}</span>
-                        </button>
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {showShare ? (
+                            <button
+                              type="button"
+                              onClick={() => void handleShareArtifact(artifact)}
+                              data-testid="share-result-button"
+                              aria-label={t.converter.shareFile}
+                              className="clay-pill clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1 px-2.5 py-1.5 text-xs font-semibold text-slate-700"
+                            >
+                              <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>{t.converter.shareFile}</span>
+                            </button>
+                          ) : null}
+
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadArtifact(artifact)}
+                            data-testid="download-result-button"
+                            className="clay-pill clay-pill-active clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1 px-3 py-1.5 text-xs font-semibold"
+                          >
+                            <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.converter.downloadFile}</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -758,6 +832,7 @@ export function ConverterShell({
                 const mediaUrl = previewUrls.get(artifact.fileName);
                 const isAudio = artifact.mimeType.startsWith('audio/');
                 const isVideo = artifact.mimeType.startsWith('video/');
+                const showShare = canNativeShareArtifact(artifact);
 
                 return (
                   <div
@@ -812,15 +887,30 @@ export function ConverterShell({
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadArtifact(artifact)}
-                        data-testid="download-result-button"
-                        className="clay-pill clay-pill-active clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-bold"
-                      >
-                        <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>{t.converter.downloadFile}</span>
-                      </button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {showShare ? (
+                          <button
+                            type="button"
+                            onClick={() => void handleShareArtifact(artifact)}
+                            data-testid="share-result-button"
+                            aria-label={t.converter.shareFile}
+                            className="clay-pill clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-3 py-2 text-xs font-semibold text-slate-700"
+                          >
+                            <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>{t.converter.shareFile}</span>
+                          </button>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadArtifact(artifact)}
+                          data-testid="download-result-button"
+                          className="clay-pill clay-pill-active clay-focus inline-flex shrink-0 cursor-pointer items-center gap-1.5 px-4 py-2 text-xs font-bold"
+                        >
+                          <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>{t.converter.downloadFile}</span>
+                        </button>
+                      </div>
                     </div>
                   </div>
                 );

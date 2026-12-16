@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   Download,
+  Loader2,
   RefreshCw,
   Share,
   WifiOff,
@@ -28,10 +29,10 @@ export interface PwaToastProps {
 }
 
 const BOTTOM_SLOT_CLASSES = [
-  'bottom-[calc(6.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-6',
-  'bottom-[calc(11.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-24',
-  'bottom-[calc(16.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-44',
-  'bottom-[calc(21.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-64',
+  'bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] sm:bottom-6',
+  'bottom-[calc(5.75rem+env(safe-area-inset-bottom,0px))] sm:bottom-24',
+  'bottom-[calc(10.5rem+env(safe-area-inset-bottom,0px))] sm:bottom-44',
+  'bottom-[calc(15.25rem+env(safe-area-inset-bottom,0px))] sm:bottom-64',
 ] as const;
 
 /**
@@ -58,13 +59,22 @@ export function PwaToast({
 }: PwaToastProps) {
   const { t } = useI18n();
 
+  const shouldShowCachingToast =
+    isCachingOffline &&
+    !showInstallPrompt &&
+    !showOfflineToast &&
+    !showOfflineReadyToast;
   const shouldShowOfflineReady =
-    showOfflineReadyToast && !showInstallPrompt && !showOfflineToast;
+    showOfflineReadyToast &&
+    !showInstallPrompt &&
+    !showOfflineToast &&
+    !shouldShowCachingToast;
 
   if (
     !showOfflineToast &&
     !needRefresh &&
     !showInstallPrompt &&
+    !shouldShowCachingToast &&
     !shouldShowOfflineReady
   ) {
     return null;
@@ -83,6 +93,7 @@ export function PwaToast({
   const updateBottomClass = needRefresh ? getBottomClass() : '';
   const installBottomClass = showInstallPrompt ? getBottomClass() : '';
   const offlineBottomClass = showOfflineToast ? getBottomClass() : '';
+  const cachingBottomClass = shouldShowCachingToast ? getBottomClass() : '';
   const offlineReadyBottomClass = shouldShowOfflineReady ? getBottomClass() : '';
 
   const installSubtitle = isIosInstallHint
@@ -147,11 +158,11 @@ export function PwaToast({
           role="region"
           aria-label={t.pwa.installTitle}
           data-testid="pwa-install-toast"
-          className={`clay-toast-enter fixed ${installBottomClass} left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md items-center justify-between gap-3 rounded-2xl border border-white/70 bg-[#f8fbff]/65 px-4 py-3 shadow-[0_8px_24px_rgba(139,161,189,0.18),inset_0_1px_2px_rgba(255,255,255,0.75)] backdrop-blur-md`}
+          className={`clay-toast-enter fixed ${installBottomClass} left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-md items-center justify-between gap-3 rounded-2xl border border-white/85 bg-[#f8fbff]/95 px-4 py-3 shadow-[0_6px_18px_rgba(139,161,189,0.2)] sm:border-white/70 sm:bg-[#f8fbff]/65 sm:shadow-[0_8px_24px_rgba(139,161,189,0.18),inset_0_1px_2px_rgba(255,255,255,0.75)] sm:backdrop-blur-md`}
         >
           <div className="flex min-w-0 items-center gap-2.5">
             <span
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/55 text-slate-600 ring-1 ring-white/70"
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white/80 text-slate-600 ring-1 ring-white/80 sm:bg-white/55 sm:ring-white/70"
               aria-hidden="true"
             >
               {isIosInstallHint ? (
@@ -177,7 +188,7 @@ export function PwaToast({
                 onClick={onInstallApp}
                 disabled={isInstalling}
                 data-testid="pwa-install-button"
-                className="clay-focus cursor-pointer rounded-xl border border-slate-300/60 bg-white/65 px-3 py-1.5 text-xs font-semibold text-slate-700 backdrop-blur-xs transition-colors hover:bg-white/90 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60"
+                className="clay-focus cursor-pointer rounded-xl border border-slate-300/70 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-white/90 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 sm:border-slate-300/60 sm:bg-white/65 sm:backdrop-blur-xs"
               >
                 {isInstalling ? t.pwa.installingButton : t.pwa.installButton}
               </button>
@@ -228,6 +239,30 @@ export function PwaToast({
           >
             <X className="h-4 w-4" aria-hidden="true" />
           </button>
+        </div>
+      )}
+
+      {shouldShowCachingToast && (
+        <div
+          role="status"
+          aria-live="polite"
+          data-testid="pwa-caching-toast"
+          className={`clay-surface clay-toast-enter fixed ${cachingBottomClass} left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm items-center gap-2.5 px-4 py-3`}
+        >
+          <span
+            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+            aria-hidden="true"
+          >
+            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+          </span>
+          <div className="min-w-0 text-left">
+            <p className="truncate text-sm font-semibold text-slate-900">
+              {t.pwa.installTitle}
+            </p>
+            <p className="text-xs font-medium text-slate-500">
+              {t.pwa.installSubtitleCaching}
+            </p>
+          </div>
         </div>
       )}
 

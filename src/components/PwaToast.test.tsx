@@ -90,15 +90,18 @@ describe('PwaToast', () => {
 
     const installToast = screen.getByTestId('pwa-install-toast');
     expect(installToast).toBeTruthy();
-    expect(installToast.className).toContain('bg-[#f8fbff]/65');
-    expect(installToast.className).toContain('backdrop-blur-md');
+    expect(installToast.className).toContain('bg-[#f8fbff]/95');
+    expect(installToast.className).toContain('sm:bg-[#f8fbff]/65');
+    expect(installToast.className).toContain('sm:backdrop-blur-md');
+    expect(installToast.className.split(/\s+/)).not.toContain('backdrop-blur-md');
     expect(screen.getByText('Install Aplikasi AnyConvert')).toBeTruthy();
     expect(
       screen.getByText('Mengunduh semua resource agar siap full offline...'),
     ).toBeTruthy();
 
     const installButton = screen.getByTestId('pwa-install-button');
-    expect(installButton.className).toContain('bg-white/65');
+    expect(installButton.className).toContain('bg-white');
+    expect(installButton.className).toContain('sm:bg-white/65');
     expect(installButton.className).not.toContain('bg-blue-600');
     fireEvent.click(installButton);
     expect(onInstallApp).toHaveBeenCalledTimes(1);
@@ -140,5 +143,20 @@ describe('PwaToast', () => {
     expect(screen.getByText('Siap Digunakan Full Offline')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Tutup dialog' }));
     expect(onDismissOfflineReady).toHaveBeenCalledTimes(1);
+  });
+
+  it('renders caching progress toast after install while full offline resources are downloading', () => {
+    renderToast(
+      {
+        showInstallPrompt: false,
+        isCachingOffline: true,
+      },
+      'id',
+    );
+
+    expect(screen.getByTestId('pwa-caching-toast')).toBeTruthy();
+    expect(
+      screen.getByText('Mengunduh semua resource agar siap full offline...'),
+    ).toBeTruthy();
   });
 });

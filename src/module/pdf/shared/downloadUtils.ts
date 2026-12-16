@@ -1,4 +1,3 @@
-import { bundleBuffersToZipBuffer } from '../../archive/shared/archiveCore';
 import { readBlobAsArrayBuffer } from '../../shared/fileReaderUtils';
 import { runWorkerTask } from '../../shared/workerRunner';
 import type { ConvertedArtifact } from '../../types';
@@ -64,6 +63,13 @@ export async function createZipFromArtifacts(
     })),
   );
 
+  const loadFallbackBundler = async () => {
+    const { bundleBuffersToZipBuffer } = await import(
+      '../../archive/shared/archiveCore'
+    );
+    return bundleBuffersToZipBuffer(items);
+  };
+
   if (typeof Worker !== 'undefined') {
     const transfer = items.map((item) => item.buffer);
     const zipBuffer = await runWorkerTask<
@@ -79,11 +85,11 @@ export async function createZipFromArtifacts(
         }),
       payload: { kind: 'bundle-zip', items },
       transfer,
-      fallback: () => bundleBuffersToZipBuffer(items),
+      fallback: loadFallbackBundler,
     });
     return new Blob([zipBuffer], { type: 'application/zip' });
   }
 
-  const zipBuffer = await bundleBuffersToZipBuffer(items);
+  const zipBuffer = await loadFallbackBundler();
   return new Blob([zipBuffer], { type: 'application/zip' });
 }

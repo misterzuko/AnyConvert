@@ -15,12 +15,29 @@ import {
  * Factory creating the modal view for JPG/PNG/AVIF-to-PDF converters.
  */
 export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
-  const sourceMeta = getRasterFormatMeta(sourceFormat);
-
-  return function ImageToPdfView(_props: ConverterModuleViewProps) {
+  return function ImageToPdfView({ preset }: ConverterModuleViewProps) {
     const { t } = useI18n();
-    const [colorMode, setColorMode] = useState<ImagePdfColorMode>('normal');
-    const [pageSize, setPageSize] = useState<ImagePdfPageSize>('auto');
+    const [colorMode, setColorMode] = useState<ImagePdfColorMode>(
+      preset?.colorMode ?? 'normal',
+    );
+    const [pageSize, setPageSize] = useState<ImagePdfPageSize>(
+      preset?.pageSize ?? 'auto',
+    );
+    const acceptedFormats: readonly ImageToPdfSourceFormat[] =
+      preset?.acceptFormats && preset.acceptFormats.length > 0
+        ? (preset.acceptFormats.filter(
+            (fmt): fmt is ImageToPdfSourceFormat =>
+              fmt === 'jpg' || fmt === 'png' || fmt === 'avif',
+          ) as ImageToPdfSourceFormat[])
+        : [sourceFormat];
+    const resolvedFormats =
+      acceptedFormats.length > 0 ? acceptedFormats : [sourceFormat];
+    const combinedAccept = resolvedFormats
+      .map((fmt) => getRasterFormatMeta(fmt).accept)
+      .join(',');
+    const combinedExtensionsHint = resolvedFormats
+      .map((fmt) => getRasterFormatMeta(fmt).extensionsHint)
+      .join(', ');
 
     const colorModeOptions: readonly {
       value: ImagePdfColorMode;
@@ -52,9 +69,11 @@ export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
       <ConverterShell
         sourceFormat={sourceFormat}
         targetFormat="pdf"
-        accept={sourceMeta.accept}
-        extensionsHint={sourceMeta.extensionsHint}
-        validateFile={(file) => isLikelyRasterFile(file, sourceFormat)}
+        accept={combinedAccept}
+        extensionsHint={combinedExtensionsHint}
+        validateFile={(file) =>
+          resolvedFormats.some((fmt) => isLikelyRasterFile(file, fmt))
+        }
         multiple
         mergeable
         showPageCountBadge
@@ -62,7 +81,12 @@ export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
           convertImagesToPdf(
             files,
             sourceFormat,
-            { colorMode, pageSize, merge: mergeOpts?.merge ?? true },
+            {
+              colorMode,
+              pageSize,
+              merge: mergeOpts?.merge ?? true,
+              acceptFormats: resolvedFormats,
+            },
             onProgress,
             signal,
           )

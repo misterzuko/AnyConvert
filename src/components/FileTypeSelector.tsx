@@ -27,20 +27,8 @@ export function FileTypeSelector({
       <div
         role="group"
         aria-label={t.controls.fileTypeGroupLabel}
-        className="clay-recessed relative grid w-full grid-cols-5 items-center gap-1 rounded-2xl p-1.5 md:grid-cols-4 md:gap-4 md:border-0 md:bg-transparent md:p-0 md:shadow-none"
+        className="relative grid w-full grid-cols-5 items-stretch gap-1.5 md:grid-cols-4 md:gap-4"
       >
-        {/* Sliding active pill indicator for mobile option bar */}
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute top-1.5 bottom-1.5 left-1.5 rounded-xl bg-white shadow-sm ring-1 ring-black/5 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] md:hidden ${
-            activeIndex >= 0 ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
-          }`}
-          style={{
-            width: 'calc((100% - 0.75rem) / 5)',
-            transform: `translateX(${Math.max(0, activeIndex) * 100}%)`,
-          }}
-        />
-
         {/* Sliding active card indicator for tablet/desktop */}
         <span
           aria-hidden="true"
@@ -70,12 +58,22 @@ export function FileTypeSelector({
               aria-pressed={isSelected}
               data-file-type={type}
               onClick={() => onSelectCategory(isSelected ? null : type)}
-              className={`clay-focus group relative z-10 flex cursor-pointer items-center justify-center gap-1.5 rounded-xl px-2 py-2.5 transition-colors md:clay-card md:flex-col md:gap-3 md:px-4 md:py-4 ${
+              className={`clay-focus group relative z-10 flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl border px-1.5 py-2 text-center transition-colors md:clay-card md:min-h-0 md:flex-col md:gap-3 md:px-4 md:py-4 ${
                 isSelected
-                  ? 'md:!border-0 md:!bg-transparent md:!shadow-none md:!transform-none'
-                  : 'hover:bg-white/40 md:hover:bg-white'
+                  ? 'bg-white shadow-xs md:!border-0 md:!bg-transparent md:!shadow-none md:!transform-none'
+                  : 'border-white/80 bg-[#f8fbff] hover:bg-white md:hover:bg-white'
               }`}
+              style={{
+                borderColor: isSelected
+                  ? `color-mix(in srgb, ${asset.fg} 45%, transparent)`
+                  : undefined,
+              }}
             >
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 shrink-0 rounded-full md:hidden"
+                style={{ backgroundColor: asset.fg }}
+              />
               <ExtensionIcon
                 format={type}
                 size="md"
@@ -83,7 +81,7 @@ export function FileTypeSelector({
                 className="hidden transition-transform duration-200 group-hover:scale-105 md:flex"
               />
               <span
-                className="text-[11px] font-bold tracking-wider uppercase transition-colors duration-200 sm:text-xs"
+                className="truncate text-[11px] font-bold tracking-wide uppercase transition-colors duration-200 sm:text-xs"
                 style={{ color: isSelected ? asset.fg : 'var(--text-primary)' }}
               >
                 {t.categories[type]}
@@ -97,10 +95,10 @@ export function FileTypeSelector({
           data-file-type="more"
           aria-haspopup="dialog"
           onClick={(event) => onMoreClick?.(event.currentTarget)}
-          className="clay-focus relative z-10 flex cursor-pointer items-center justify-center gap-1 rounded-xl px-2 py-2.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-white/40 hover:text-slate-900 md:hidden"
+          className="clay-focus relative z-10 flex min-h-11 w-full min-w-0 cursor-pointer items-center justify-center gap-1 rounded-xl border border-white/80 bg-[#e2eaf4]/80 px-1.5 py-2 text-center text-[11px] font-semibold text-slate-700 transition-colors hover:bg-white hover:text-slate-900 sm:text-xs md:hidden"
         >
           <MoreHorizontal className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{t.controls.moreFormats}</span>
+          <span className="truncate">{t.controls.moreFormats}</span>
         </button>
       </div>
 

@@ -9,6 +9,7 @@ import { LookMoreModal } from './components/LookMoreModal';
 import { Navbar } from './components/Navbar';
 import { PwaToast } from './components/PwaToast';
 import { SearchBar } from './components/SearchBar';
+import { SnowOverlay } from './components/SnowOverlay';
 import { ToolPreviewModal } from './components/ToolPreviewModal';
 import {
   ALL_SOURCE_FILE_TYPES,
@@ -17,11 +18,15 @@ import {
   SOURCE_FILE_TYPES,
   type ConverterItem,
 } from './data/converters';
+import type { FrequentShortcut } from './data/frequentShortcuts';
 import { filterConverters } from './data/filterConverters';
 import type { SourceCategory } from './i18n/types';
 import { I18nProvider, useI18n } from './i18n/useI18n';
-import { getConverterModule } from './module/registry';
+import { hasConverterModule } from './module/registry';
+import type { ImageToPdfPreset } from './module/types';
 import { usePwaStatus } from './pwa/usePwaStatus';
+import merryHatAvif from './img/optimized/MerryHat.avif';
+import merryHatImg from './img/optimized/MerryHat.webp';
 
 export const VISIBLE_CATEGORIES_STORAGE_KEY = 'anyconvert.visibleCategories';
 
@@ -77,7 +82,8 @@ function LandingWorkspace() {
   }>({ isOpen: false, triggerEl: null });
   const [selectedTool, setSelectedTool] = useState<{
     item: ConverterItem;
-    triggerEl: HTMLButtonElement | null;
+    preset?: ImageToPdfPreset;
+    triggerEl: HTMLElement | null;
   } | null>(null);
   const [toastState, setToastState] = useState<{
     item: ConverterItem;
@@ -99,8 +105,8 @@ function LandingWorkspace() {
     [selectedCategory, query],
   );
 
-  const activeModule = useMemo(
-    () => (selectedTool ? getConverterModule(selectedTool.item.id) : null),
+  const selectedHasModule = useMemo(
+    () => (selectedTool ? hasConverterModule(selectedTool.item.id) : false),
     [selectedTool],
   );
 
@@ -127,32 +133,80 @@ function LandingWorkspace() {
 
   const handleSelectConverter = (
     item: ConverterItem,
-    triggerEl: HTMLButtonElement | null,
+    triggerEl: HTMLElement | null,
+    preset?: ImageToPdfPreset,
   ) => {
     if (item.status === 'coming-soon') {
       setToastState((prev) => ({ item, nonce: (prev?.nonce ?? 0) + 1 }));
       return;
     }
     setToastState(null);
-    setSelectedTool({ item, triggerEl });
+    setSelectedTool({ item, preset, triggerEl });
   };
 
+  const handleSelectShortcut = (
+    shortcut: FrequentShortcut,
+    triggerEl: HTMLElement | null,
+  ) => {
+    const item = CONVERTERS.find((c) => c.id === shortcut.converterId);
+    if (!item) return;
+
+    const preset: ImageToPdfPreset | undefined = shortcut.preset
+      ? {
+          ...shortcut.preset,
+          titleOverride: shortcut.isScanner
+            ? t.frequentSearch.scannerModalTitle
+            : undefined,
+        }
+      : undefined;
+
+    handleSelectConverter(item, triggerEl, preset);
+  };
+
+  const firstSpaceIdx = t.hero.tagline.indexOf(' ');
+  const heroFirstWord =
+    firstSpaceIdx === -1
+      ? t.hero.tagline
+      : t.hero.tagline.slice(0, firstSpaceIdx);
+  const heroRestTagline =
+    firstSpaceIdx === -1 ? '' : t.hero.tagline.slice(firstSpaceIdx);
+
   return (
-    <div id="top" className="light-clay-backdrop flex min-h-screen flex-col">
+    <div id="top" className="light-clay-backdrop relative flex min-h-screen flex-col">
+      <SnowOverlay />
+
       <Navbar
         canInstallApp={pwaStatus.canTriggerNativeInstall}
         isInstallingApp={pwaStatus.isInstalling}
         onInstallApp={() => void pwaStatus.installApp()}
       />
 
-      <main className="mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 pt-10 pb-[calc(7.5rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-14 lg:px-8">
-        <section aria-label={t.brand.name} className="text-center">
+      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <section aria-label={t.brand.name} className="relative z-20 text-center">
           <h1 className="mx-auto max-w-3xl text-balance text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            {t.hero.tagline}
+            <span className="relative inline-block leading-none whitespace-nowrap">
+              <picture className="contents">
+                <source srcSet={merryHatAvif} type="image/avif" />
+                <img
+                  src={merryHatImg}
+                  alt=""
+                  aria-hidden="true"
+                  data-testid="hero-merry-hat"
+                  decoding="async"
+                  className="pointer-events-none absolute -top-[0.43em] -left-[0.48em] z-10 h-[1.12em] w-[1.12em] max-w-none -rotate-[37deg] select-none drop-shadow-[0_2px_4px_rgba(15,23,42,0.16)]"
+                />
+              </picture>
+              {heroFirstWord}
+            </span>
+            {heroRestTagline}
           </h1>
 
           <div className="mt-7">
-            <SearchBar query={query} onQueryChange={setQuery} />
+            <SearchBar
+              query={query}
+              onQueryChange={setQuery}
+              onSelectShortcut={handleSelectShortcut}
+            />
           </div>
         </section>
 
@@ -223,20 +277,18 @@ function LandingWorkspace() {
         }
       />
 
-      {activeModule ? (
-        <ConverterModal
-          item={selectedTool?.item ?? null}
-          module={activeModule}
-          triggerEl={selectedTool?.triggerEl ?? null}
-          onClose={() => setSelectedTool(null)}
-        />
-      ) : (
-        <ToolPreviewModal
-          item={selectedTool?.item ?? null}
-          triggerEl={selectedTool?.triggerEl ?? null}
-          onClose={() => setSelectedTool(null)}
-        />
-      )}
+      <ConverterModal
+        item={selectedHasModule ? (selectedTool?.item ?? null) : null}
+        preset={selectedHasModule ? selectedTool?.preset : undefined}
+        triggerEl={selectedHasModule ? (selectedTool?.triggerEl ?? null) : null}
+        onClose={() => setSelectedTool(null)}
+      />
+
+      <ToolPreviewModal
+        item={!selectedHasModule ? (selectedTool?.item ?? null) : null}
+        triggerEl={!selectedHasModule ? (selectedTool?.triggerEl ?? null) : null}
+        onClose={() => setSelectedTool(null)}
+      />
     </div>
   );
 }

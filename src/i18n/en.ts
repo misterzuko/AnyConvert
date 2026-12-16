@@ -11,7 +11,7 @@ export const en: TranslationDictionary = {
   controls: {
     searchLabel: 'Search converter',
     searchPlaceholder: 'Search converter or format...',
-    searchAction: 'Search',
+    searchAction: 'Quick Search',
     clearSearchLabel: 'Clear search',
     fileTypeGroupLabel: 'Choose source file type',
     moreFormats: 'More',
@@ -19,6 +19,28 @@ export const en: TranslationDictionary = {
     selectFileTypeHint: 'Select a file type above to view available converters.',
     convertersRegionLabel: 'Available converters',
     languageSwitcherLabel: 'Language',
+  },
+  frequentSearch: {
+    title: 'Frequently Searched',
+    closeLabel: 'Close shortcuts',
+    scannerModalTitle: 'Scanner',
+    items: {
+      'scanner-pdf': {
+        title: 'Scanner',
+      },
+      'pdf-to-docs': {
+        title: 'PDF to Word',
+      },
+      'docx-to-pdf': {
+        title: 'Word to PDF',
+      },
+      'xlsx-to-pdf': {
+        title: 'XLSX Document',
+      },
+      'pdf-to-jpg': {
+        title: 'PDF to JPG',
+      },
+    },
   },
   categories: {
     pdf: 'PDF',
@@ -52,6 +74,11 @@ export const en: TranslationDictionary = {
     comingSoonNote: 'Local browser conversion — coming soon.',
     closeAriaLabel: 'Close dialog',
     dismissButton: 'Close',
+    loadingConverter: 'Loading converter...',
+    loadFailedTitle: 'Unable to load converter',
+    loadFailedOffline:
+      'This converter has not been cached for offline use yet. Connect to the internet and try again.',
+    retryButton: 'Try Again',
   },
   lookMoreModal: {
     title: 'All File Extensions',
@@ -89,6 +116,7 @@ export const en: TranslationDictionary = {
     finalizing: 'Finalizing...',
     successTitle: 'Conversion complete',
     downloadFile: 'Download',
+    shareFile: 'Share',
     downloadAllZip: 'Download All (.zip)',
     copyMarkdown: 'Copy Markdown',
     copyText: 'Copy Text',

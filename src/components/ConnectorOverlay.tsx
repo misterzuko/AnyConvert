@@ -159,22 +159,58 @@ function computeConnectorGeometry(
   return { paths, dots };
 }
 
+const DESKTOP_MEDIA_QUERY = '(min-width: 768px)';
+
+function getIsDesktopViewport(): boolean {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+    return true;
+  }
+  return window.matchMedia(DESKTOP_MEDIA_QUERY).matches;
+}
+
 export function ConnectorOverlay({
   containerRef,
   selectedCategory,
   visibleCategories,
   items,
 }: ConnectorOverlayProps) {
+  const [isDesktop, setIsDesktop] = useState<boolean>(getIsDesktopViewport);
   const [geometry, setGeometry] = useState<ConnectorGeometry>({
     paths: [],
     dots: [],
   });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+
+    const mql = window.matchMedia(DESKTOP_MEDIA_QUERY);
+    const sync = (matches: boolean) => {
+      setIsDesktop(matches);
+      if (!matches) {
+        setGeometry({ paths: [], dots: [] });
+      }
+    };
+
+    sync(mql.matches);
+    const handleChange = (event: MediaQueryListEvent) => sync(event.matches);
+
+    if (typeof mql.addEventListener === 'function') {
+      mql.addEventListener('change', handleChange);
+      return () => mql.removeEventListener('change', handleChange);
+    }
+    mql.addListener(handleChange);
+    return () => mql.removeListener(handleChange);
+  }, []);
 
   const itemsKey = items.map((item) => item.id).join(',');
   const visibleKey = visibleCategories ? visibleCategories.join(',') : '';
   const animKey = `${selectedCategory ?? 'search'}-${visibleKey}-${itemsKey}`;
 
   useLayoutEffect(() => {
+    if (!isDesktop) return;
+
     const update = () => {
       setGeometry(computeConnectorGeometry(containerRef.current, selectedCategory));
     };
@@ -190,9 +226,11 @@ export function ConnectorOverlay({
         window.cancelAnimationFrame(rafId);
       }
     };
-  }, [containerRef, selectedCategory, visibleKey, itemsKey]);
+  }, [isDesktop, containerRef, selectedCategory, visibleKey, itemsKey]);
 
   useEffect(() => {
+    if (!isDesktop) return;
+
     const rootEl = containerRef.current;
     if (!rootEl) return;
 
@@ -212,9 +250,9 @@ export function ConnectorOverlay({
       window.removeEventListener('resize', handleResize);
       observer?.disconnect();
     };
-  }, [containerRef, selectedCategory, visibleKey, itemsKey]);
+  }, [isDesktop, containerRef, selectedCategory, visibleKey, itemsKey]);
 
-  if (geometry.paths.length === 0) return null;
+  if (!isDesktop || geometry.paths.length === 0) return null;
 
   const strokeColor = selectedCategory
     ? EXTENSION_ASSETS[selectedCategory].fg

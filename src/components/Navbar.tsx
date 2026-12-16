@@ -85,7 +85,7 @@ export function Navbar({
   };
 
   return (
-    <header className="w-full pt-5 pb-3">
+    <header className="relative z-20 w-full pt-5 pb-3">
       <nav
         aria-label={t.brand.name}
         className="mx-auto flex max-w-5xl items-center justify-between gap-4 px-4 sm:px-6 lg:px-8"
@@ -114,7 +114,7 @@ export function Navbar({
               onClick={onInstallApp}
               disabled={isInstallingApp}
               aria-label={t.pwa.installTitle}
-              className="clay-focus inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border border-white/60 bg-white/40 px-3 text-xs font-medium text-slate-600 backdrop-blur-sm transition-all duration-150 hover:border-white/85 hover:bg-white/65 hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:px-3.5 sm:text-sm"
+              className="clay-focus inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border border-white/75 bg-white/85 px-3 text-xs font-medium text-slate-600 transition-all duration-150 hover:border-white/90 hover:bg-white hover:text-slate-900 disabled:cursor-not-allowed disabled:opacity-60 sm:h-11 sm:border-white/60 sm:bg-white/40 sm:px-3.5 sm:text-sm sm:backdrop-blur-sm sm:hover:bg-white/65"
             >
               <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>
@@ -153,7 +153,7 @@ export function Navbar({
                 role="menu"
                 data-testid="language-menu-list"
                 aria-label={t.controls.languageSwitcherLabel}
-                className="clay-modal-enter absolute top-full right-0 z-40 mt-1.5 flex origin-top-right flex-col gap-1.5 rounded-full border border-white/75 bg-[#f8fbff]/60 p-1.5 shadow-[0_10px_28px_rgba(139,161,189,0.22),inset_0_2px_4px_rgba(255,255,255,0.75)] backdrop-blur-md"
+                className="clay-modal-enter absolute top-full right-0 z-40 mt-1.5 flex origin-top-right flex-col gap-1.5 rounded-full border border-white/85 bg-[#f8fbff]/95 p-1.5 shadow-[0_6px_18px_rgba(139,161,189,0.24)] sm:border-white/75 sm:bg-[#f8fbff]/60 sm:shadow-[0_10px_28px_rgba(139,161,189,0.22),inset_0_2px_4px_rgba(255,255,255,0.75)] sm:backdrop-blur-md"
               >
                 {LOCALES.map(({ code, shortLabel, nativeName, flagSrc }, index) => {
                   const isActive = locale === code;

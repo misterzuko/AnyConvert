@@ -19,6 +19,11 @@ export function filterConverters(
     return [];
   }
 
+  const queryTokens = normalizedQuery
+    .split(/\s+/)
+    .map((token) => (token.startsWith('.') ? token.slice(1) : token))
+    .filter(Boolean);
+
   return items.filter((item) => {
     if (category !== null && item.category !== category) {
       return false;
@@ -33,14 +38,23 @@ export function filterConverters(
       item.sourceFormat,
       item.targetFormat,
       ...(item.searchKeywords ?? []),
-    ];
+    ].map((value) => value.toLowerCase());
 
-    return searchableTexts.some((value) => {
-      const lower = value.toLowerCase();
-      return (
-        lower.includes(normalizedQuery) ||
-        (extensionNeedle.length > 0 && lower.includes(extensionNeedle))
-      );
-    });
+    if (
+      searchableTexts.some(
+        (lower) =>
+          lower.includes(normalizedQuery) ||
+          (extensionNeedle.length > 0 && lower.includes(extensionNeedle)),
+      )
+    ) {
+      return true;
+    }
+
+    return (
+      queryTokens.length > 1 &&
+      queryTokens.every((token) =>
+        searchableTexts.some((lower) => lower.includes(token)),
+      )
+    );
   });
 }

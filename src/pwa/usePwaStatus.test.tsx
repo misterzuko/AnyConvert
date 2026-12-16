@@ -206,4 +206,66 @@ describe('usePwaStatus', () => {
 
     expect(result.current.showOfflineReadyToast).toBe(false);
   });
+
+  it('does NOT prefetch all offline assets during normal non-installed browser visits', () => {
+    const prefetchMock = vi.fn(async () => ({
+      total: 10,
+      cached: 10,
+      failed: 0,
+    }));
+
+    const { result } = renderHook(() =>
+      usePwaStatus({
+        registerSwFn: () => async () => {},
+        forceEnableSw: true,
+        prefetchOfflineAssetsFn: prefetchMock,
+      }),
+    );
+
+    expect(result.current.canInstall).toBe(false);
+    expect(prefetchMock).not.toHaveBeenCalled();
+  });
+
+  it('prefetches all offline assets automatically when installed via installApp or standalone mode', async () => {
+    let resolvePrefetch!: (val: { total: number; cached: number; failed: number }) => void;
+    const prefetchMock = vi.fn(
+      () =>
+        new Promise<{ total: number; cached: number; failed: number }>((resolve) => {
+          resolvePrefetch = resolve;
+        }),
+    );
+
+    const { result } = renderHook(() =>
+      usePwaStatus({
+        registerSwFn: () => async () => {},
+        forceEnableSw: true,
+        prefetchOfflineAssetsFn: prefetchMock,
+      }),
+    );
+
+    const { event } = createBeforeInstallPromptEvent('accepted');
+    act(() => {
+      window.dispatchEvent(event);
+    });
+
+    expect(prefetchMock).not.toHaveBeenCalled();
+
+    let installPromise!: Promise<void>;
+    await act(async () => {
+      installPromise = result.current.installApp();
+      await installPromise;
+    });
+
+    expect(prefetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.isCachingOffline).toBe(true);
+
+    await act(async () => {
+      resolvePrefetch({ total: 12, cached: 12, failed: 0 });
+      await Promise.resolve();
+    });
+
+    expect(result.current.isCachingOffline).toBe(false);
+    expect(result.current.offlineReady).toBe(true);
+    expect(result.current.showOfflineReadyToast).toBe(true);
+  });
 });

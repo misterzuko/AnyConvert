@@ -54,7 +54,7 @@ describe('Look More extension checklist & replacement', () => {
     expect(within(dialog).queryByText('Image soon')).toBeNull();
   });
 
-  it('replaces the oldest displayed extension in 1 click when checking another extension and supports selecting it', () => {
+  it('replaces the oldest displayed extension in 1 click when checking another extension and supports selecting it', async () => {
     render(<App />);
 
     fireEvent.click(screen.getByTestId('look-more-button'));
@@ -91,6 +91,9 @@ describe('Look More extension checklist & replacement', () => {
     fireEvent.click(screen.getByRole('button', { name: /WEBP to PNG/i }));
     const modal = screen.getByTestId('converter-modal');
     expect(within(modal).getByText('WEBP to PNG')).toBeTruthy();
+    expect(
+      await within(modal).findByTestId('upload-file-button', {}, { timeout: 5000 }),
+    ).toBeTruthy();
   });
 
   it('supports unchecking a specific extension and replacing it with MP4', () => {

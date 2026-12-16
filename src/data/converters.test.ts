@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { getConverterModule } from '../module/registry';
+import { hasConverterModule } from '../module/registry';
 import {
   ALL_SOURCE_FILE_TYPES,
   CONVERTERS,
@@ -43,7 +43,7 @@ describe('converters registry & Look More category checklist logic', () => {
 
     for (const converter of CONVERTERS) {
       if (converter.status === 'available') {
-        expect(getConverterModule(converter.id)).not.toBeNull();
+        expect(hasConverterModule(converter.id)).toBe(true);
       }
     }
   });

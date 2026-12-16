@@ -192,4 +192,106 @@ describe('Conversion cancellation, modal backdrop guard, and safety limits', () 
     expect(capturedSignal?.aborted).toBe(true);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('scales file-size limits down on constrained mobile devices while preserving desktop budgets', async () => {
+    const {
+      getEffectiveFileSizeLimit,
+      isConstrainedMobileDevice,
+      MAX_DOCUMENT_FILE_BYTES,
+      MAX_IMAGE_FILE_BYTES,
+      MOBILE_MAX_DOCUMENT_FILE_BYTES,
+      MOBILE_MAX_IMAGE_FILE_BYTES,
+    } = await import('./limits');
+
+    const originalDeviceMemory = Object.getOwnPropertyDescriptor(
+      navigator,
+      'deviceMemory',
+    );
+    try {
+      Object.defineProperty(navigator, 'deviceMemory', {
+        configurable: true,
+        value: 8,
+      });
+      expect(isConstrainedMobileDevice()).toBe(false);
+      expect(getEffectiveFileSizeLimit('image')).toBe(MAX_IMAGE_FILE_BYTES);
+      expect(getEffectiveFileSizeLimit('document')).toBe(MAX_DOCUMENT_FILE_BYTES);
+
+      Object.defineProperty(navigator, 'deviceMemory', {
+        configurable: true,
+        value: 4,
+      });
+      expect(isConstrainedMobileDevice()).toBe(true);
+      expect(getEffectiveFileSizeLimit('image')).toBe(MOBILE_MAX_IMAGE_FILE_BYTES);
+      expect(getEffectiveFileSizeLimit('document')).toBe(
+        MOBILE_MAX_DOCUMENT_FILE_BYTES,
+      );
+
+      // 30 MB image passes desktop 50 MB, but fails constrained mobile 25 MB limit
+      const img30Mb = { size: 30 * 1024 * 1024 } as File;
+      expect(() => assertFileSizeLimit(img30Mb, MAX_IMAGE_FILE_BYTES)).toThrow(
+        expect.objectContaining({ code: 'FILE_TOO_LARGE' }),
+      );
+    } finally {
+      if (originalDeviceMemory) {
+        Object.defineProperty(navigator, 'deviceMemory', originalDeviceMemory);
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).deviceMemory;
+      }
+    }
+  });
+
+  it('caps simultaneous batch image object-URL previews on mobile to protect memory', () => {
+    const originalDeviceMemory = Object.getOwnPropertyDescriptor(
+      navigator,
+      'deviceMemory',
+    );
+    const originalCreateObjectURL = URL.createObjectURL;
+    const originalRevokeObjectURL = URL.revokeObjectURL;
+    const createSpy = vi.fn(() => 'blob:mock-preview');
+    const revokeSpy = vi.fn();
+
+    try {
+      Object.defineProperty(navigator, 'deviceMemory', {
+        configurable: true,
+        value: 3,
+      });
+      URL.createObjectURL = createSpy;
+      URL.revokeObjectURL = revokeSpy;
+
+      render(
+        <I18nProvider>
+          <ConverterShell
+            sourceFormat="jpg"
+            targetFormat="png"
+            accept=".jpg"
+            extensionsHint=".jpg"
+            multiple
+            validateFile={() => true}
+            onConvertMultiple={vi.fn()}
+          />
+        </I18nProvider>,
+      );
+
+      const files = Array.from({ length: 18 }, (_, i) =>
+        new File(['img'], `photo-${i + 1}.jpg`, { type: 'image/jpeg' }),
+      );
+
+      const fileInput = screen.getByTestId(
+        'converter-file-input',
+      ) as HTMLInputElement;
+      fireEvent.change(fileInput, { target: { files } });
+
+      // Capped at 12 thumbnails on constrained mobile even though 18 files are selected
+      expect(createSpy).toHaveBeenCalledTimes(12);
+      expect(screen.getByText('photo-18.jpg')).toBeTruthy();
+    } finally {
+      URL.createObjectURL = originalCreateObjectURL;
+      URL.revokeObjectURL = originalRevokeObjectURL;
+      if (originalDeviceMemory) {
+        Object.defineProperty(navigator, 'deviceMemory', originalDeviceMemory);
+      } else {
+        delete (navigator as unknown as Record<string, unknown>).deviceMemory;
+      }
+    }
+  });
 });

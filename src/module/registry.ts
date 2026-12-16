@@ -1,109 +1,109 @@
 import type { ConverterToolId } from '../i18n/types';
-import {
-  rarToTarModule,
-  rarToZipModule,
-  tarToRarModule,
-  tarToZipModule,
-  zipToRarModule,
-  zipToTarModule,
-} from './archive';
-import { csvToPdfModule } from './csv/to_pdf';
-import { csvToXlsxModule } from './csv/to_xlsx';
-import { docxToMdModule } from './docx/to_md';
-import { docxToPdfModule } from './docx/to_pdf';
-import {
-  avifToJpgModule,
-  avifToPdfModule,
-  avifToPngModule,
-  avifToWebpModule,
-  jpgToAvifModule,
-  jpgToPdfModule,
-  jpgToPngModule,
-  jpgToWebpModule,
-  pngToAvifModule,
-  pngToJpgModule,
-  pngToPdfModule,
-  pngToWebpModule,
-  webpToJpgModule,
-  webpToPngModule,
-} from './image';
-import { mdToTxtModule } from './md/to_txt';
-import { mp3ToMp4Module } from './mp3/to_mp4';
-import { mp3ToWavModule } from './mp3/to_wav';
-import { mp4ToMp3Module } from './mp4/to_mp3';
-import { mp4ToWebpModule } from './mp4/to_webp';
-import { pdfToDocsModule } from './pdf/to_docs';
-import { pdfToJpgModule } from './pdf/to_jpg';
-import { pdfToMdModule } from './pdf/to_md';
-import { pdfToPngModule } from './pdf/to_png';
-import { pptxToJpgModule } from './pptx/to_jpg';
-import { pptxToPdfModule } from './pptx/to_pdf';
-import { pptxToPngModule } from './pptx/to_png';
-import { svgToJpgModule, svgToPngModule, svgToWebpModule } from './svg';
-import { txtToDocxModule } from './txt/to_docx';
-import { txtToMdModule } from './txt/to_md';
-import { txtToPdfModule } from './txt/to_pdf';
 import type { ConverterModule } from './types';
-import { wavToMp3Module } from './wav/to_mp3';
-import { xlsxToCsvModule } from './xlsx/to_csv';
-import { xlsxToPdfModule } from './xlsx/to_pdf';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const MODULE_REGISTRY: Partial<Record<ConverterToolId, ConverterModule<any>>> = {
-  'pdf-to-jpg': pdfToJpgModule,
-  'pdf-to-png': pdfToPngModule,
-  'pdf-to-docs': pdfToDocsModule,
-  'pdf-to-md': pdfToMdModule,
-  'docx-to-pdf': docxToPdfModule,
-  'docx-to-md': docxToMdModule,
-  'xlsx-to-csv': xlsxToCsvModule,
-  'xlsx-to-pdf': xlsxToPdfModule,
-  'pptx-to-pdf': pptxToPdfModule,
-  'pptx-to-jpg': pptxToJpgModule,
-  'pptx-to-png': pptxToPngModule,
-  'jpg-to-pdf': jpgToPdfModule,
-  'jpg-to-png': jpgToPngModule,
-  'jpg-to-webp': jpgToWebpModule,
-  'jpg-to-avif': jpgToAvifModule,
-  'png-to-pdf': pngToPdfModule,
-  'png-to-jpg': pngToJpgModule,
-  'png-to-webp': pngToWebpModule,
-  'png-to-avif': pngToAvifModule,
-  'webp-to-jpg': webpToJpgModule,
-  'webp-to-png': webpToPngModule,
-  'avif-to-pdf': avifToPdfModule,
-  'avif-to-jpg': avifToJpgModule,
-  'avif-to-png': avifToPngModule,
-  'avif-to-webp': avifToWebpModule,
-  'md-to-txt': mdToTxtModule,
-  'txt-to-md': txtToMdModule,
-  'txt-to-pdf': txtToPdfModule,
-  'txt-to-docx': txtToDocxModule,
-  'csv-to-pdf': csvToPdfModule,
-  'csv-to-xlsx': csvToXlsxModule,
-  'svg-to-png': svgToPngModule,
-  'svg-to-jpg': svgToJpgModule,
-  'svg-to-webp': svgToWebpModule,
-  'mp4-to-mp3': mp4ToMp3Module,
-  'mp4-to-webp': mp4ToWebpModule,
-  'mp3-to-mp4': mp3ToMp4Module,
-  'mp3-to-wav': mp3ToWavModule,
-  'wav-to-mp3': wavToMp3Module,
-  'zip-to-tar': zipToTarModule,
-  'zip-to-rar': zipToRarModule,
-  'rar-to-zip': rarToZipModule,
-  'rar-to-tar': rarToTarModule,
-  'tar-to-zip': tarToZipModule,
-  'tar-to-rar': tarToRarModule,
+export type AnyConverterModule = ConverterModule<any>;
+type ConverterModuleLoader = () => Promise<AnyConverterModule>;
+
+const MODULE_LOADERS: Partial<Record<ConverterToolId, ConverterModuleLoader>> = {
+  'pdf-to-jpg': () => import('./pdf/to_jpg').then((m) => m.pdfToJpgModule),
+  'pdf-to-png': () => import('./pdf/to_png').then((m) => m.pdfToPngModule),
+  'pdf-to-docs': () => import('./pdf/to_docs').then((m) => m.pdfToDocsModule),
+  'pdf-to-md': () => import('./pdf/to_md').then((m) => m.pdfToMdModule),
+  'docx-to-pdf': () => import('./docx/to_pdf').then((m) => m.docxToPdfModule),
+  'docx-to-md': () => import('./docx/to_md').then((m) => m.docxToMdModule),
+  'xlsx-to-csv': () => import('./xlsx/to_csv').then((m) => m.xlsxToCsvModule),
+  'xlsx-to-pdf': () => import('./xlsx/to_pdf').then((m) => m.xlsxToPdfModule),
+  'pptx-to-pdf': () => import('./pptx/to_pdf').then((m) => m.pptxToPdfModule),
+  'pptx-to-jpg': () => import('./pptx/to_jpg').then((m) => m.pptxToJpgModule),
+  'pptx-to-png': () => import('./pptx/to_png').then((m) => m.pptxToPngModule),
+  'jpg-to-pdf': () => import('./image').then((m) => m.jpgToPdfModule),
+  'jpg-to-png': () => import('./image').then((m) => m.jpgToPngModule),
+  'jpg-to-webp': () => import('./image').then((m) => m.jpgToWebpModule),
+  'jpg-to-avif': () => import('./image').then((m) => m.jpgToAvifModule),
+  'png-to-pdf': () => import('./image').then((m) => m.pngToPdfModule),
+  'png-to-jpg': () => import('./image').then((m) => m.pngToJpgModule),
+  'png-to-webp': () => import('./image').then((m) => m.pngToWebpModule),
+  'png-to-avif': () => import('./image').then((m) => m.pngToAvifModule),
+  'webp-to-jpg': () => import('./image').then((m) => m.webpToJpgModule),
+  'webp-to-png': () => import('./image').then((m) => m.webpToPngModule),
+  'avif-to-pdf': () => import('./image').then((m) => m.avifToPdfModule),
+  'avif-to-jpg': () => import('./image').then((m) => m.avifToJpgModule),
+  'avif-to-png': () => import('./image').then((m) => m.avifToPngModule),
+  'avif-to-webp': () => import('./image').then((m) => m.avifToWebpModule),
+  'md-to-txt': () => import('./md/to_txt').then((m) => m.mdToTxtModule),
+  'txt-to-md': () => import('./txt/to_md').then((m) => m.txtToMdModule),
+  'txt-to-pdf': () => import('./txt/to_pdf').then((m) => m.txtToPdfModule),
+  'txt-to-docx': () => import('./txt/to_docx').then((m) => m.txtToDocxModule),
+  'csv-to-pdf': () => import('./csv/to_pdf').then((m) => m.csvToPdfModule),
+  'csv-to-xlsx': () => import('./csv/to_xlsx').then((m) => m.csvToXlsxModule),
+  'svg-to-png': () => import('./svg').then((m) => m.svgToPngModule),
+  'svg-to-jpg': () => import('./svg').then((m) => m.svgToJpgModule),
+  'svg-to-webp': () => import('./svg').then((m) => m.svgToWebpModule),
+  'mp4-to-mp3': () => import('./mp4/to_mp3').then((m) => m.mp4ToMp3Module),
+  'mp4-to-webp': () => import('./mp4/to_webp').then((m) => m.mp4ToWebpModule),
+  'mp3-to-mp4': () => import('./mp3/to_mp4').then((m) => m.mp3ToMp4Module),
+  'mp3-to-wav': () => import('./mp3/to_wav').then((m) => m.mp3ToWavModule),
+  'wav-to-mp3': () => import('./wav/to_mp3').then((m) => m.wavToMp3Module),
+  'zip-to-tar': () => import('./archive').then((m) => m.zipToTarModule),
+  'zip-to-rar': () => import('./archive').then((m) => m.zipToRarModule),
+  'rar-to-zip': () => import('./archive').then((m) => m.rarToZipModule),
+  'rar-to-tar': () => import('./archive').then((m) => m.rarToTarModule),
+  'tar-to-zip': () => import('./archive').then((m) => m.tarToZipModule),
+  'tar-to-rar': () => import('./archive').then((m) => m.tarToRarModule),
 };
 
-export function getConverterModule(
+const resolvedModules = new Map<ConverterToolId, AnyConverterModule>();
+const inflightLoads = new Map<ConverterToolId, Promise<AnyConverterModule | null>>();
+
+export function hasConverterModule(id: ConverterToolId): boolean {
+  return Boolean(MODULE_LOADERS[id]);
+}
+
+export function getCachedConverterModule(
   id: ConverterToolId,
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-): ConverterModule<any> | null {
-  return MODULE_REGISTRY[id] ?? null;
+): AnyConverterModule | null {
+  return resolvedModules.get(id) ?? null;
+}
+
+export function loadConverterModule(
+  id: ConverterToolId,
+): Promise<AnyConverterModule | null> {
+  const cached = resolvedModules.get(id);
+  if (cached) {
+    return Promise.resolve(cached);
+  }
+
+  const inflight = inflightLoads.get(id);
+  if (inflight) {
+    return inflight;
+  }
+
+  const loader = MODULE_LOADERS[id];
+  if (!loader) {
+    return Promise.resolve(null);
+  }
+
+  const promise = loader()
+    .then((mod) => {
+      resolvedModules.set(id, mod);
+      inflightLoads.delete(id);
+      return mod;
+    })
+    .catch((err) => {
+      inflightLoads.delete(id);
+      throw err;
+    });
+
+  inflightLoads.set(id, promise);
+  return promise;
 }
 
 export function getRegisteredConverterIds(): ConverterToolId[] {
-  return Object.keys(MODULE_REGISTRY) as ConverterToolId[];
+  return Object.keys(MODULE_LOADERS) as ConverterToolId[];
+}
+
+export function clearConverterModuleCache(): void {
+  resolvedModules.clear();
+  inflightLoads.clear();
 }

@@ -27,8 +27,10 @@ describe('Navbar language dropdown', () => {
 
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const menu = screen.getByTestId('language-menu-list');
-    expect(menu.className).toContain('bg-[#f8fbff]/60');
-    expect(menu.className).toContain('backdrop-blur-md');
+    expect(menu.className).toContain('bg-[#f8fbff]/95');
+    expect(menu.className).toContain('sm:bg-[#f8fbff]/60');
+    expect(menu.className).toContain('sm:backdrop-blur-md');
+    expect(menu.className.split(/\s+/)).not.toContain('backdrop-blur-md');
 
     const items = within(menu).getAllByRole('menuitemradio');
     expect(items).toHaveLength(2);
@@ -92,8 +94,10 @@ describe('Navbar language dropdown', () => {
 
     const installBtn = screen.getByTestId('navbar-install-button');
     expect(installBtn.textContent).toContain('Install App');
-    expect(installBtn.className).toContain('bg-white/40');
-    expect(installBtn.className).toContain('backdrop-blur-sm');
+    expect(installBtn.className).toContain('bg-white/85');
+    expect(installBtn.className).toContain('sm:bg-white/40');
+    expect(installBtn.className).toContain('sm:backdrop-blur-sm');
+    expect(installBtn.className.split(/\s+/)).not.toContain('backdrop-blur-sm');
     expect(installBtn.className).not.toContain('clay-pill');
     fireEvent.click(installBtn);
     expect(onInstallApp).toHaveBeenCalledTimes(1);

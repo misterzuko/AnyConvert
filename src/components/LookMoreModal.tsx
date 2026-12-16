@@ -9,6 +9,8 @@ import {
 import type { SourceCategory } from '../i18n/types';
 import { useI18n } from '../i18n/useI18n';
 import { ExtensionIcon } from './ExtensionIcon';
+import { useAnimatedModalClose } from './useAnimatedModalClose';
+import { useBottomSheetDrag } from './useBottomSheetDrag';
 
 export interface LookMoreModalProps {
   isOpen: boolean;
@@ -33,9 +35,23 @@ export function LookMoreModal({
     ...visibleCategories,
   ]);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const dragZoneRef = useRef<HTMLDivElement>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   const lastTriggerRef = useRef<HTMLElement | null>(null);
   const wasOpenRef = useRef(false);
+  const { isClosing, hasEntered, markEntered, startClose, handleDialogAnimationEnd } =
+    useAnimatedModalClose(isOpen, dialogRef, onClose);
+  const { snap, sheetLayoutClasses, sheetStyle } =
+    useBottomSheetDrag({
+      isOpen,
+      isClosing,
+      dialogRef,
+      backdropRef,
+      dragZoneRef,
+      onInteractionStart: markEntered,
+      onDismiss: startClose,
+    });
 
   useEffect(() => {
     if (isOpen) {
@@ -57,7 +73,7 @@ export function LookMoreModal({
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === 'Escape') {
         event.preventDefault();
-        onClose();
+        startClose();
         return;
       }
 
@@ -87,7 +103,7 @@ export function LookMoreModal({
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
+  }, [isOpen, startClose]);
 
   if (!isOpen) {
     return null;
@@ -112,13 +128,21 @@ export function LookMoreModal({
 
   return (
     <div
+      ref={backdropRef}
       data-testid="look-more-modal-backdrop"
       onClick={(event) => {
+        if (isClosing) return;
         if (event.target === event.currentTarget) {
-          onClose();
+          startClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-xs"
+      className={`clay-backdrop-transition fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 p-0 sm:items-center sm:bg-slate-900/35 sm:p-4 sm:backdrop-blur-xs ${
+        isClosing
+          ? 'clay-backdrop-exit pointer-events-none'
+          : hasEntered
+            ? ''
+            : 'clay-backdrop-enter'
+      }`}
     >
       <div
         ref={dialogRef}
@@ -126,33 +150,55 @@ export function LookMoreModal({
         aria-modal="true"
         aria-labelledby="look-more-modal-title"
         data-testid="look-more-modal"
-        className="clay-surface clay-modal-enter relative flex max-h-[90vh] w-full max-w-lg flex-col overflow-hidden"
+        data-sheet-snap={snap}
+        onAnimationEnd={handleDialogAnimationEnd}
+        style={sheetStyle}
+        className={`clay-surface clay-sheet-transition relative flex w-full max-w-lg flex-col overflow-hidden ${sheetLayoutClasses} ${
+          isClosing
+            ? 'clay-modal-exit clay-sheet-exit'
+            : hasEntered
+              ? ''
+              : 'clay-modal-enter clay-sheet-enter'
+        }`}
       >
-        <div className="flex items-start justify-between gap-3 px-5 pt-5 pb-3 sm:px-6 sm:pt-6">
-          <div>
-            <h2
-              id="look-more-modal-title"
-              className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl"
-            >
-              {t.lookMoreModal.title}
-            </h2>
-            <p className="mt-1 text-xs text-slate-500 sm:text-sm">
-              {t.lookMoreModal.subtitle}
-            </p>
+        <div
+          ref={dragZoneRef}
+          className="shrink-0 touch-none select-none sm:touch-auto sm:select-auto"
+        >
+          <div
+            aria-hidden="true"
+            data-testid="sheet-drag-handle"
+            className="flex cursor-grab justify-center pt-3 pb-1.5 active:cursor-grabbing sm:hidden"
+          >
+            <span className="h-1.5 w-12 rounded-full bg-slate-300/90" />
           </div>
 
-          <button
-            ref={closeBtnRef}
-            type="button"
-            onClick={onClose}
-            aria-label={t.modal.closeAriaLabel}
-            className="clay-pill clay-focus flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:text-slate-900"
-          >
-            <X className="h-4 w-4" aria-hidden="true" />
-          </button>
+          <div className="flex items-start justify-between gap-3 px-4 pt-1.5 pb-3 sm:px-6 sm:pt-6">
+            <div>
+              <h2
+                id="look-more-modal-title"
+                className="text-lg font-bold tracking-tight text-slate-900 sm:text-xl"
+              >
+                {t.lookMoreModal.title}
+              </h2>
+              <p className="mt-1 text-xs text-slate-500 sm:text-sm">
+                {t.lookMoreModal.subtitle}
+              </p>
+            </div>
+
+            <button
+              ref={closeBtnRef}
+              type="button"
+              onClick={startClose}
+              aria-label={t.modal.closeAriaLabel}
+              className="clay-pill clay-focus flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-slate-500 hover:text-slate-900 sm:h-8 sm:w-8"
+            >
+              <X className="h-5 w-5 sm:h-4 sm:w-4" aria-hidden="true" />
+            </button>
+          </div>
         </div>
 
-        <div className="mx-5 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/80 px-3.5 py-2 text-xs sm:mx-6">
+        <div className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/80 px-3.5 py-2 text-xs sm:mx-6">
           <span
             data-testid="look-more-count"
             className="font-bold text-slate-800"
@@ -162,7 +208,7 @@ export function LookMoreModal({
           <span className="text-slate-500">{hintLabel}</span>
         </div>
 
-        <div className="grid grid-cols-1 gap-2.5 overflow-y-auto px-5 pb-4 sm:grid-cols-2 sm:gap-3 sm:px-6">
+        <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto px-4 pb-4 sm:gap-3 sm:px-6">
           {ALL_SOURCE_FILE_TYPES.map((format) => {
             const asset = EXTENSION_ASSETS[format];
             const isChecked = draftCategories.includes(format);
@@ -175,7 +221,7 @@ export function LookMoreModal({
                 aria-checked={isChecked}
                 data-extension-option={format}
                 onClick={() => handleToggleExtension(format)}
-                className={`clay-focus flex cursor-pointer items-center justify-between gap-3 rounded-2xl border px-3 py-2.5 text-left transition-all ${
+                className={`clay-focus flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-2xl border px-2.5 py-2 text-left transition-all sm:gap-3 sm:px-3 sm:py-2.5 ${
                   isChecked
                     ? 'bg-white shadow-sm'
                     : 'border-white/80 bg-white/55 hover:bg-white/90'
@@ -186,10 +232,10 @@ export function LookMoreModal({
                     : undefined,
                 }}
               >
-                <div className="flex min-w-0 items-center gap-3">
+                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
                   <ExtensionIcon format={format} size="sm" decorative />
                   <div className="min-w-0">
-                    <span className="block text-sm font-bold tracking-wide text-slate-900 uppercase">
+                    <span className="block truncate text-xs font-bold tracking-wide text-slate-900 uppercase sm:text-sm">
                       {t.categories[format]}
                     </span>
                     {asset.imageComingSoon && (
@@ -220,12 +266,12 @@ export function LookMoreModal({
           })}
         </div>
 
-        <div className="border-t border-slate-200/70 px-5 py-3.5 sm:px-6">
+        <div className="shrink-0 border-t border-slate-200/70 bg-[var(--surface-clay)] px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-3.5">
           <button
             type="button"
             disabled={!isComplete}
-            onClick={onClose}
-            className={`clay-pill clay-focus w-full rounded-xl px-5 py-2.5 text-sm font-semibold ${
+            onClick={startClose}
+            className={`clay-pill clay-focus min-h-11 w-full rounded-xl px-5 py-2.5 text-sm font-semibold ${
               isComplete
                 ? 'clay-pill-active cursor-pointer'
                 : 'cursor-not-allowed opacity-50'

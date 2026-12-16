@@ -461,4 +461,51 @@ describe('B&W Scanner filter & JPG/PNG to PDF converters', () => {
     });
     expect(screen.getByText('photo.pdf')).toBeTruthy();
   });
+
+  it('supports Scanner preset accepting mixed JPG and PNG files with B&W Scanner + A4 defaults', async () => {
+    const jpgFile = new File([TINY_JPEG_BYTES], 'page1.jpg', { type: 'image/jpeg' });
+    const pngFile = new File([TINY_PNG_BYTES], 'page2.png', { type: 'image/png' });
+
+    const mixedRes = await convertImagesToPdf(
+      [jpgFile, pngFile],
+      'jpg',
+      {
+        colorMode: 'bw-scanner',
+        pageSize: 'a4',
+        acceptFormats: ['jpg', 'png'],
+      },
+    );
+    expect(mixedRes.pageCount).toBe(2);
+    expect(mixedRes.artifacts[0].fileName).toBe('page1.pdf');
+
+    const parsedDoc = await PDFDocument.load(
+      await readBlobAsArrayBuffer(mixedRes.artifacts[0].blob),
+    );
+    expect(parsedDoc.getPageCount()).toBe(2);
+
+    const ScannerView = jpgToPdfModule.View;
+    render(
+      <I18nProvider>
+        <ScannerView
+          preset={{
+            colorMode: 'bw-scanner',
+            pageSize: 'a4',
+            acceptFormats: ['jpg', 'png'],
+            presetKey: 'scanner',
+          }}
+        />
+      </I18nProvider>,
+    );
+
+    const input = screen.getByTestId('converter-file-input') as HTMLInputElement;
+    expect(input.accept).toContain('.jpg,.jpeg');
+    expect(input.accept).toContain('.png');
+
+    fireEvent.change(input, { target: { files: [pngFile] } });
+
+    const bwBtn = screen.getByRole('button', { name: 'B&W Scanner' });
+    const a4Btn = screen.getByRole('button', { name: 'A4' });
+    expect(bwBtn.getAttribute('aria-pressed')).toBe('true');
+    expect(a4Btn.getAttribute('aria-pressed')).toBe('true');
+  });
 });

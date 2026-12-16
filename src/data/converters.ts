@@ -342,7 +342,7 @@ export const CONVERTERS: readonly ConverterItem[] = [
     targetFormat: 'pdf',
     label: 'XLSX to PDF',
     status: 'available',
-    searchKeywords: ['excel', 'spreadsheet', 'table', 'document'],
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'document', 'documented', 'dokumen', 'laporan'],
     engineModule: 'module/xlsx/to_pdf',
   },
   {
@@ -382,7 +382,7 @@ export const CONVERTERS: readonly ConverterItem[] = [
     targetFormat: 'pdf',
     label: 'JPG to PDF',
     status: 'available',
-    searchKeywords: ['jpeg', 'image', 'document', 'scan', 'scanner'],
+    searchKeywords: ['jpeg', 'image', 'document', 'dokumen', 'scan', 'scanner', 'foto', 'photo'],
     engineModule: 'module/image/jpg_to_pdf',
   },
   {
@@ -422,7 +422,7 @@ export const CONVERTERS: readonly ConverterItem[] = [
     targetFormat: 'pdf',
     label: 'PNG to PDF',
     status: 'available',
-    searchKeywords: ['image', 'document', 'scan', 'scanner'],
+    searchKeywords: ['image', 'document', 'dokumen', 'scan', 'scanner', 'foto', 'photo'],
     engineModule: 'module/image/png_to_pdf',
   },
   {

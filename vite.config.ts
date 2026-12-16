@@ -58,16 +58,71 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: [
-          '**/*.{js,mjs,css,html,ico,png,svg,webp,avif,jpeg,jpg,wasm,woff2,ttf,json}',
+          'index.html',
+          'manifest.webmanifest',
+          'assets/app-*.js',
+          'assets/index-*.css',
+          'assets/workbox-window*.js',
         ],
-        maximumFileSizeToCacheInBytes: 15 * 1024 * 1024,
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [/^\/_vercel\//],
+        runtimeCaching: [
+          {
+            urlPattern: /\/assets\/.*\.(?:js|mjs)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anyconvert-modules',
+              expiration: {
+                maxEntries: 150,
+                maxAgeSeconds: 60 * 60 * 24 * 60,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/(?:fonts\/.*\.ttf|assets\/.*\.wasm)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anyconvert-heavy-assets',
+              expiration: {
+                maxEntries: 40,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+          {
+            urlPattern: /\/assets\/.*\.(?:avif|webp|svg|png)$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'anyconvert-images',
+              expiration: {
+                maxEntries: 80,
+                maxAgeSeconds: 60 * 60 * 24 * 90,
+              },
+              cacheableResponse: {
+                statuses: [0, 200],
+              },
+            },
+          },
+        ],
       },
     }),
   ],
+  build: {
+    rollupOptions: {
+      output: {
+        entryFileNames: 'assets/app-[hash].js',
+      },
+    },
+  },
   worker: {
     format: 'es',
   },

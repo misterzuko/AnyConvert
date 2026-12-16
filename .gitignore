@@ -1,0 +1,41 @@
+# Dependencies
+node_modules/
+
+# Build outputs & caches
+dist/
+dist-ssr/
+.vite/
+coverage/
+*.tsbuildinfo
+
+
+# Internal documentation, specs & AI tooling (keep GitHub repo pure source code)
+docs/
+openspec/
+.agents/
+.claude/
+.cursor/
+.gemini/
+
+# Raw master images (runtime uses lightweight optimized assets in src/img/optimized/)
+src/img/logo_ext/
+src/img/*.png
+
+# Environment & local config
+.env
+.env.*
+!.env.example
+*.local
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# OS & Editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/

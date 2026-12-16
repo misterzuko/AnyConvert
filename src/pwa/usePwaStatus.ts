@@ -8,10 +8,16 @@ import {
   markAppInstalled,
   subscribeInstallPrompt,
 } from './installPromptStore';
+import {
+  prefetchAllOfflineAssets,
+  type OfflinePrefetchSummary,
+} from './offlineCache';
 
 export type RegisterSwFn = (
   options?: RegisterSWOptions,
 ) => (reloadPage?: boolean) => Promise<void>;
+
+export type PrefetchOfflineAssetsFn = () => Promise<OfflinePrefetchSummary>;
 
 export const INSTALL_DISMISSED_SESSION_KEY = 'anyconvert.pwaInstallDismissed';
 
@@ -39,6 +45,7 @@ export interface PwaStatus {
 export interface UsePwaStatusOptions {
   registerSwFn?: RegisterSwFn;
   forceEnableSw?: boolean;
+  prefetchOfflineAssetsFn?: PrefetchOfflineAssetsFn;
 }
 
 function getInitialOfflineState(): boolean {
@@ -63,11 +70,16 @@ function writeInstallDismissed(): void {
 }
 
 /**
- * Tracks browser online/offline status, PWA installability, offline precaching,
+ * Tracks browser online/offline status, PWA installability, adaptive offline
+ * precaching (App Shell only in browser; full asset bundle once installed),
  * and Service Worker update availability.
  */
 export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
-  const { registerSwFn = registerSW, forceEnableSw = false } = options;
+  const {
+    registerSwFn = registerSW,
+    forceEnableSw = false,
+    prefetchOfflineAssetsFn = prefetchAllOfflineAssets,
+  } = options;
 
   const [isOffline, setIsOffline] = useState<boolean>(getInitialOfflineState);
   const [offlineDismissed, setOfflineDismissed] = useState(false);
@@ -85,7 +97,8 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     useState<boolean>(readInstallDismissed);
   const [isInstalling, setIsInstalling] = useState(false);
 
-  const [isCachingOffline, setIsCachingOffline] = useState(false);
+  const [isSwInstalling, setIsSwInstalling] = useState(false);
+  const [isWarmingFullOffline, setIsWarmingFullOffline] = useState(false);
   const [offlineReady, setOfflineReady] = useState(false);
   const [showOfflineReadyToast, setShowOfflineReadyToast] = useState(false);
 
@@ -95,6 +108,45 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   const registrationRef = useRef<ServiceWorkerRegistration | undefined>(
     undefined,
   );
+  const mountedRef = useRef(true);
+  const isWarmingRef = useRef(false);
+  const warmedFullOfflineRef = useRef(false);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const triggerFullOfflineWarmup = useCallback(async () => {
+    if (
+      isWarmingRef.current ||
+      warmedFullOfflineRef.current ||
+      (typeof navigator !== 'undefined' && navigator.onLine === false)
+    ) {
+      return;
+    }
+
+    isWarmingRef.current = true;
+    setIsWarmingFullOffline(true);
+
+    try {
+      const summary = await prefetchOfflineAssetsFn();
+      if (!mountedRef.current) return;
+
+      if (summary.total > 0 && summary.failed === 0) {
+        warmedFullOfflineRef.current = true;
+        setOfflineReady(true);
+        setShowOfflineReadyToast(true);
+      }
+    } finally {
+      isWarmingRef.current = false;
+      if (mountedRef.current) {
+        setIsWarmingFullOffline(false);
+      }
+    }
+  }, [prefetchOfflineAssetsFn]);
 
   useEffect(() => {
     const syncInstallState = () => {
@@ -106,6 +158,14 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     syncInstallState();
     return subscribeInstallPrompt(syncInstallState);
   }, []);
+
+  // Only download all converter modules/workers/fonts/images once the app is installed.
+  // Non-installed browser visitors stay on lightweight App-Shell precache + on-demand caching.
+  useEffect(() => {
+    if (installed && !isOffline) {
+      void triggerFullOfflineWarmup();
+    }
+  }, [installed, isOffline, triggerFullOfflineWarmup]);
 
   useEffect(() => {
     const handleOffline = () => {
@@ -143,22 +203,22 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
         setNeedRefresh(true);
       },
       onOfflineReady() {
-        setIsCachingOffline(false);
+        setIsSwInstalling(false);
         setOfflineReady(true);
         setShowOfflineReadyToast(true);
       },
       onRegisteredSW(_swUrl, registration) {
         registrationRef.current = registration;
         if (registration?.installing) {
-          setIsCachingOffline(true);
+          setIsSwInstalling(true);
           installingWorker = registration.installing;
           handleStateChange = () => {
             if (!installingWorker) return;
             if (installingWorker.state === 'activated') {
-              setIsCachingOffline(false);
+              setIsSwInstalling(false);
               setOfflineReady(true);
             } else if (installingWorker.state === 'redundant') {
-              setIsCachingOffline(false);
+              setIsSwInstalling(false);
             }
           };
           installingWorker.addEventListener('statechange', handleStateChange);
@@ -226,6 +286,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
       const choice = await promptEvent.userChoice;
       if (choice.outcome === 'accepted') {
         markAppInstalled();
+        void triggerFullOfflineWarmup();
       } else {
         clearInstallPromptEvent();
         setInstallDismissed(true);
@@ -236,7 +297,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     } finally {
       setIsInstalling(false);
     }
-  }, [isInstalling]);
+  }, [isInstalling, triggerFullOfflineWarmup]);
 
   const updateNow = useCallback(async () => {
     if (!updateSwRef.current || isUpdating) return;
@@ -267,7 +328,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     isInstalling,
     installApp,
     dismissInstall,
-    isCachingOffline,
+    isCachingOffline: isSwInstalling || isWarmingFullOffline,
     offlineReady,
     showOfflineReadyToast,
     dismissOfflineReady,

@@ -15,8 +15,13 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'This App is Yours, A Personal Converter',
     );
+    const merryHat = screen.getByTestId('hero-merry-hat') as HTMLImageElement;
+    expect(merryHat.getAttribute('aria-hidden')).toBe('true');
+    expect(merryHat.className).toContain('-rotate-[37deg]');
+    expect(merryHat.className).toContain('z-10');
+    expect(merryHat.closest('span')?.className).toContain('leading-none');
     expect(screen.getByRole('search')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Search' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Quick Search' })).toBeTruthy();
 
     expect(screen.getByRole('button', { name: /PDF/i })).toBeTruthy();
     expect(screen.getByRole('button', { name: /DOCX/i })).toBeTruthy();

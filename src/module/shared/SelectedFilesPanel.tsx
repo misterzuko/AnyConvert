@@ -92,7 +92,10 @@ export function SelectedFilesPanel({
           </div>
         </div>
 
-        <ul className="max-h-56 space-y-2 overflow-y-auto pr-1">
+        <ul
+          data-testid="selected-files-ul"
+          className="space-y-2 sm:max-h-64 sm:overflow-y-auto sm:pr-1"
+        >
           {items.map((item, idx) => {
             const thumbUrl = filePreviewUrls?.get(item.id) ?? sourceAsset.src;
             const isThumb = Boolean(filePreviewUrls?.has(item.id));

@@ -49,6 +49,13 @@ async function main() {
       webpOptions: { quality: 85, alphaQuality: 92, effort: 6 },
       avifOptions: { quality: 72, effort: 6 },
     },
+    {
+      inputPath: path.join(IMG_DIR, 'MerryHat.png'),
+      outputBasePath: path.join(OUT_DIR, 'MerryHat'),
+      resizeOptions: { width: 192, height: 192, fit: 'inside', withoutEnlargement: true },
+      webpOptions: { quality: 85, alphaQuality: 92, effort: 6 },
+      avifOptions: { quality: 72, effort: 6 },
+    },
   ];
 
   const logoExtDir = path.join(IMG_DIR, 'logo_ext');
