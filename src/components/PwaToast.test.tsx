@@ -159,4 +159,23 @@ describe('PwaToast', () => {
       screen.getByText('Mengunduh semua resource agar siap full offline...'),
     ).toBeTruthy();
   });
+
+  it('displays live percentage and asset counts in caching progress toast when cachingProgress is provided', () => {
+    renderToast(
+      {
+        showInstallPrompt: false,
+        isCachingOffline: true,
+        cachingProgress: { completed: 51, total: 102 },
+      },
+      'id',
+    );
+
+    expect(screen.getByTestId('pwa-caching-toast')).toBeTruthy();
+    expect(screen.getByTestId('pwa-caching-percent').textContent).toBe('50%');
+    expect(
+      screen.getByText(
+        'Mengunduh semua resource agar siap full offline... (51/102)',
+      ),
+    ).toBeTruthy();
+  });
 });

@@ -8,6 +8,7 @@ import {
   X,
 } from 'lucide-preact';
 import { useI18n } from '../i18n/useI18n';
+import type { OfflinePrefetchProgress } from '../pwa/offlineCache';
 
 export interface PwaToastProps {
   showOfflineToast: boolean;
@@ -21,6 +22,7 @@ export interface PwaToastProps {
   isIosInstallHint?: boolean;
   isInstalling?: boolean;
   isCachingOffline?: boolean;
+  cachingProgress?: OfflinePrefetchProgress | null;
   offlineReady?: boolean;
   onInstallApp?: () => void;
   onDismissInstall?: () => void;
@@ -51,6 +53,7 @@ export function PwaToast({
   isIosInstallHint = false,
   isInstalling = false,
   isCachingOffline = false,
+  cachingProgress = null,
   offlineReady = false,
   onInstallApp,
   onDismissInstall,
@@ -242,29 +245,65 @@ export function PwaToast({
         </div>
       )}
 
-      {shouldShowCachingToast && (
-        <div
-          role="status"
-          aria-live="polite"
-          data-testid="pwa-caching-toast"
-          className={`clay-surface clay-toast-enter fixed ${cachingBottomClass} left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm items-center gap-2.5 px-4 py-3`}
-        >
-          <span
-            className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
-            aria-hidden="true"
+      {shouldShowCachingToast && (() => {
+        const hasProgress =
+          cachingProgress !== null && cachingProgress.total > 0;
+        const percent = hasProgress
+          ? Math.min(
+              100,
+              Math.round(
+                (cachingProgress.completed / cachingProgress.total) * 100,
+              ),
+            )
+          : 0;
+        return (
+          <div
+            role="status"
+            aria-live="polite"
+            data-testid="pwa-caching-toast"
+            className={`clay-surface clay-toast-enter fixed ${cachingBottomClass} left-1/2 z-50 flex w-[calc(100%-2rem)] max-w-sm items-center gap-2.5 px-4 py-3`}
           >
-            <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
-          </span>
-          <div className="min-w-0 text-left">
-            <p className="truncate text-sm font-semibold text-slate-900">
-              {t.pwa.installTitle}
-            </p>
-            <p className="text-xs font-medium text-slate-500">
-              {t.pwa.installSubtitleCaching}
-            </p>
+            <span
+              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+              aria-hidden="true"
+            >
+              <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />
+            </span>
+            <div className="min-w-0 flex-1 text-left">
+              <div className="flex items-center justify-between gap-2">
+                <p className="truncate text-sm font-semibold text-slate-900">
+                  {t.pwa.installTitle}
+                </p>
+                {hasProgress && (
+                  <span
+                    data-testid="pwa-caching-percent"
+                    className="shrink-0 text-xs font-semibold tabular-nums text-blue-600"
+                  >
+                    {percent}%
+                  </span>
+                )}
+              </div>
+              <p className="text-xs font-medium text-slate-500">
+                {t.pwa.installSubtitleCaching}
+                {hasProgress
+                  ? ` (${cachingProgress.completed}/${cachingProgress.total})`
+                  : ''}
+              </p>
+              {hasProgress && (
+                <div
+                  className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-200/80"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-full rounded-full bg-blue-600 transition-[width] duration-150 ease-out"
+                    style={{ width: `${percent}%` }}
+                  />
+                </div>
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {shouldShowOfflineReady && (
         <div

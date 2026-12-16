@@ -260,6 +260,7 @@ function LandingWorkspace() {
         isIosInstallHint={pwaStatus.isIosInstallHint}
         isInstalling={pwaStatus.isInstalling}
         isCachingOffline={pwaStatus.isCachingOffline}
+        cachingProgress={pwaStatus.cachingProgress}
         offlineReady={pwaStatus.offlineReady}
         onInstallApp={() => void pwaStatus.installApp()}
         onDismissInstall={pwaStatus.dismissInstall}

@@ -110,7 +110,7 @@ describe('offlineCache', () => {
       onProgress: (p) => progressUpdates.push(p),
     });
 
-    expect(summary).toEqual({ total: 5, cached: 5, failed: 0 });
+    expect(summary).toEqual({ total: 5, cached: 5, downloaded: 4, failed: 0 });
     expect(progressUpdates[progressUpdates.length - 1]).toEqual({
       completed: 5,
       total: 5,
@@ -139,6 +139,238 @@ describe('offlineCache', () => {
     });
 
     const summary = await prefetchAllOfflineAssets();
-    expect(summary).toEqual({ total: 0, cached: 0, failed: 0 });
+    expect(summary).toEqual({ total: 0, cached: 0, downloaded: 0, failed: 0 });
+  });
+
+  it('checks the exact target Workbox cache bucket and rejects HTML fallback responses', async () => {
+    const putCalls: Array<{ cacheName: string; url: string }> = [];
+    const stores = new Map<string, Map<string, Response>>();
+    // Put a module inside an unrelated legacy cache — should NOT satisfy anyconvert-modules!
+    stores.set(
+      'some-unrelated-cache',
+      new Map([['/assets/to_pdf-123.js', new Response('stale')]]),
+    );
+
+    const cacheStorageMock = {
+      match: vi.fn(async () => new Response('global-hit-should-not-be-trusted')),
+      open: vi.fn(async (cacheName: string) => {
+        let bucket = stores.get(cacheName);
+        if (!bucket) {
+          bucket = new Map();
+          stores.set(cacheName, bucket);
+        }
+        return {
+          match: vi.fn(async (url: string) => bucket!.get(url)),
+          put: vi.fn(async (url: string, res: Response) => {
+            putCalls.push({ cacheName, url });
+            bucket!.set(url, res);
+          }),
+        };
+      }),
+    };
+
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: cacheStorageMock,
+    });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/offline-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: 'v-abc123',
+            assets: ['/assets/to_pdf-123.js', '/assets/broken-spa.js'],
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          },
+        );
+      }
+      if (url === '/assets/broken-spa.js') {
+        return new Response('<!doctype html><html></html>', {
+          status: 200,
+          headers: { 'content-type': 'text/html; charset=utf-8' },
+        });
+      }
+      return new Response('export default 1;', {
+        status: 200,
+        headers: { 'content-type': 'application/javascript' },
+      });
+    }) as unknown as typeof fetch;
+
+    const summary = await prefetchAllOfflineAssets({ concurrency: 1 });
+    expect(summary).toEqual({
+      total: 2,
+      cached: 1,
+      downloaded: 1,
+      failed: 1,
+      version: 'v-abc123',
+    });
+    expect(putCalls).toEqual([
+      { cacheName: OFFLINE_CACHE_NAMES.modules, url: '/assets/to_pdf-123.js' },
+    ]);
+  });
+
+  it('delegates prefetch to active Service Worker when it acknowledges PREFETCH_ALL_OFFLINE', async () => {
+    const originalSw = navigator.serviceWorker;
+    const swListeners = new Set<(event: MessageEvent) => void>();
+    const postMessageMock = vi.fn((msg: { type: string }) => {
+      if (msg.type === 'PREFETCH_ALL_OFFLINE') {
+        queueMicrotask(() => {
+          for (const listener of swListeners) {
+            listener(
+              new MessageEvent('message', {
+                data: { type: 'OFFLINE_PREFETCH_ACK' },
+              }),
+            );
+            listener(
+              new MessageEvent('message', {
+                data: {
+                  type: 'OFFLINE_PREFETCH_PROGRESS',
+                  completed: 2,
+                  total: 4,
+                },
+              }),
+            );
+            listener(
+              new MessageEvent('message', {
+                data: {
+                  type: 'OFFLINE_PREFETCH_DONE',
+                  summary: {
+                    total: 4,
+                    cached: 4,
+                    downloaded: 4,
+                    failed: 0,
+                    version: 'sw-v1',
+                  },
+                },
+              }),
+            );
+          }
+        });
+      }
+    });
+
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: { open: vi.fn() },
+    });
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        controller: { postMessage: postMessageMock },
+        addEventListener: (_type: string, cb: (e: MessageEvent) => void) => {
+          swListeners.add(cb);
+        },
+        removeEventListener: (_type: string, cb: (e: MessageEvent) => void) => {
+          swListeners.delete(cb);
+        },
+      },
+    });
+
+    const pageFetchSpy = vi.fn();
+    globalThis.fetch = pageFetchSpy as unknown as typeof fetch;
+
+    try {
+      const progressEvents: Array<{ completed: number; total: number }> = [];
+      const summary = await prefetchAllOfflineAssets({
+        onProgress: (p) => progressEvents.push(p),
+      });
+
+      expect(postMessageMock).toHaveBeenCalledWith({
+        type: 'PREFETCH_ALL_OFFLINE',
+        manifestUrl: '/offline-manifest.json',
+      });
+      expect(pageFetchSpy).not.toHaveBeenCalled();
+      expect(progressEvents).toEqual([{ completed: 2, total: 4 }]);
+      expect(summary).toEqual({
+        total: 4,
+        cached: 4,
+        downloaded: 4,
+        failed: 0,
+        version: 'sw-v1',
+      });
+    } finally {
+      if (originalSw === undefined) {
+        delete (navigator as unknown as { serviceWorker?: ServiceWorkerContainer })
+          .serviceWorker;
+      } else {
+        Object.defineProperty(navigator, 'serviceWorker', {
+          configurable: true,
+          value: originalSw,
+        });
+      }
+    }
+  });
+
+  it('performs zero network fetches and zero progress emissions when all assets for the current build are already cached', async () => {
+    const script = document.createElement('script');
+    script.type = 'module';
+    script.src = '/assets/app-BUILD123.js';
+    document.head.appendChild(script);
+
+    const stores = new Map<string, Map<string, Response>>([
+      [
+        'anyconvert-offline-meta',
+        new Map([
+          [
+            '/offline-manifest.json',
+            new Response(
+              JSON.stringify({
+                buildId: '/assets/app-BUILD123.js',
+                version: 'v-same',
+                assets: ['/assets/to_pdf-123.js', '/fonts/Carlito-Regular.ttf'],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          ],
+        ]),
+      ],
+      [
+        OFFLINE_CACHE_NAMES.modules,
+        new Map([['/assets/to_pdf-123.js', new Response('cached-js')]]),
+      ],
+      [
+        OFFLINE_CACHE_NAMES.heavyAssets,
+        new Map([['/fonts/Carlito-Regular.ttf', new Response('cached-ttf')]]),
+      ],
+    ]);
+
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: {
+        open: vi.fn(async (cacheName: string) => {
+          const bucket = stores.get(cacheName) ?? new Map();
+          return {
+            match: vi.fn(async (url: string) => bucket.get(url)),
+            put: vi.fn(),
+          };
+        }),
+      },
+    });
+
+    const fetchSpy = vi.fn();
+    globalThis.fetch = fetchSpy as unknown as typeof fetch;
+    const progressSpy = vi.fn();
+
+    try {
+      const summary = await prefetchAllOfflineAssets({
+        onProgress: progressSpy,
+      });
+
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(progressSpy).not.toHaveBeenCalled();
+      expect(summary).toEqual({
+        total: 2,
+        cached: 2,
+        downloaded: 0,
+        failed: 0,
+        version: 'v-same',
+      });
+    } finally {
+      script.remove();
+    }
   });
 });

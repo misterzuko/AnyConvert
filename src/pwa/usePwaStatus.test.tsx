@@ -155,7 +155,7 @@ describe('usePwaStatus', () => {
     );
   });
 
-  it('tracks resource caching lifecycle and fires offlineReady toast when precache finishes', () => {
+  it('tracks App Shell SW precache in non-installed browser without prematurely showing full-offline ready toast', () => {
     let capturedOptions: RegisterSWOptions | undefined;
 
     const registerSwMock = vi.fn((options?: RegisterSWOptions) => {
@@ -197,13 +197,7 @@ describe('usePwaStatus', () => {
     });
 
     expect(result.current.isCachingOffline).toBe(false);
-    expect(result.current.offlineReady).toBe(true);
-    expect(result.current.showOfflineReadyToast).toBe(true);
-
-    act(() => {
-      result.current.dismissOfflineReady();
-    });
-
+    expect(result.current.offlineReady).toBe(false);
     expect(result.current.showOfflineReadyToast).toBe(false);
   });
 
@@ -211,6 +205,7 @@ describe('usePwaStatus', () => {
     const prefetchMock = vi.fn(async () => ({
       total: 10,
       cached: 10,
+      downloaded: 10,
       failed: 0,
     }));
 
@@ -226,16 +221,28 @@ describe('usePwaStatus', () => {
     expect(prefetchMock).not.toHaveBeenCalled();
   });
 
-  it('prefetches all offline assets automatically when installed via installApp or standalone mode', async () => {
-    let resolvePrefetch!: (val: { total: number; cached: number; failed: number }) => void;
+  it('prefetches all offline assets automatically when installed via installApp and suppresses repeat toast when already saved', async () => {
+    window.localStorage.clear();
+
+    let resolvePrefetch!: (val: {
+      total: number;
+      cached: number;
+      downloaded: number;
+      failed: number;
+    }) => void;
     const prefetchMock = vi.fn(
       () =>
-        new Promise<{ total: number; cached: number; failed: number }>((resolve) => {
+        new Promise<{
+          total: number;
+          cached: number;
+          downloaded: number;
+          failed: number;
+        }>((resolve) => {
           resolvePrefetch = resolve;
         }),
     );
 
-    const { result } = renderHook(() =>
+    const { result, unmount } = renderHook(() =>
       usePwaStatus({
         registerSwFn: () => async () => {},
         forceEnableSw: true,
@@ -250,22 +257,121 @@ describe('usePwaStatus', () => {
 
     expect(prefetchMock).not.toHaveBeenCalled();
 
-    let installPromise!: Promise<void>;
     await act(async () => {
-      installPromise = result.current.installApp();
-      await installPromise;
+      await result.current.installApp();
     });
 
     expect(prefetchMock).toHaveBeenCalledTimes(1);
     expect(result.current.isCachingOffline).toBe(true);
 
     await act(async () => {
-      resolvePrefetch({ total: 12, cached: 12, failed: 0 });
+      resolvePrefetch({ total: 101, cached: 101, downloaded: 90, failed: 0 });
       await Promise.resolve();
     });
 
     expect(result.current.isCachingOffline).toBe(false);
     expect(result.current.offlineReady).toBe(true);
     expect(result.current.showOfflineReadyToast).toBe(true);
+
+    unmount();
+
+    // Subsequent launch of installed app verifies cache silently without flashing caching toast or re-popping ready toast
+    let resolveRepeat!: (val: {
+      total: number;
+      cached: number;
+      downloaded: number;
+      failed: number;
+    }) => void;
+    const repeatPrefetchMock = vi.fn(
+      () =>
+        new Promise<{
+          total: number;
+          cached: number;
+          downloaded: number;
+          failed: number;
+        }>((resolve) => {
+          resolveRepeat = resolve;
+        }),
+    );
+    const { result: repeatResult } = renderHook(() =>
+      usePwaStatus({
+        registerSwFn: () => async () => {},
+        forceEnableSw: true,
+        prefetchOfflineAssetsFn: repeatPrefetchMock,
+      }),
+    );
+
+    expect(repeatPrefetchMock).toHaveBeenCalledTimes(1);
+    // Must stay completely silent (no "Mengunduh..." toast) while auditing already-cached build
+    expect(repeatResult.current.isCachingOffline).toBe(false);
+
+    await act(async () => {
+      resolveRepeat({ total: 101, cached: 101, downloaded: 0, failed: 0 });
+      await Promise.resolve();
+    });
+
+    expect(repeatResult.current.isCachingOffline).toBe(false);
+    expect(repeatResult.current.offlineReady).toBe(true);
+    expect(repeatResult.current.showOfflineReadyToast).toBe(false);
+  });
+
+  it('tracks live cachingProgress and auto-resumes when reconnecting after partial download failure', async () => {
+    window.localStorage.clear();
+    let online = true;
+    vi.spyOn(navigator, 'onLine', 'get').mockImplementation(() => online);
+
+    let attempt = 0;
+    const prefetchMock = vi.fn(async (opts?: { onProgress?: (p: { completed: number; total: number }) => void }) => {
+      attempt += 1;
+      opts?.onProgress?.({ completed: 50, total: 100 });
+      if (attempt === 1) {
+        return { total: 100, cached: 50, downloaded: 50, failed: 50, version: 'v2' };
+      }
+      opts?.onProgress?.({ completed: 100, total: 100 });
+      return { total: 100, cached: 100, downloaded: 50, failed: 0, version: 'v2' };
+    });
+
+    const { result } = renderHook(() =>
+      usePwaStatus({
+        registerSwFn: () => async () => {},
+        forceEnableSw: true,
+        prefetchOfflineAssetsFn: prefetchMock,
+      }),
+    );
+
+    const { event } = createBeforeInstallPromptEvent('accepted');
+    act(() => {
+      window.dispatchEvent(event);
+    });
+
+    await act(async () => {
+      await result.current.installApp();
+      await Promise.resolve();
+    });
+
+    // First attempt partially failed -> not marked ready yet
+    expect(prefetchMock).toHaveBeenCalledTimes(1);
+    expect(result.current.offlineReady).toBe(false);
+    expect(result.current.showOfflineReadyToast).toBe(false);
+
+    // Go offline then come back online -> automatically resumes remaining assets
+    act(() => {
+      online = false;
+      window.dispatchEvent(new Event('offline'));
+    });
+
+    act(() => {
+      online = true;
+      window.dispatchEvent(new Event('online'));
+    });
+
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(prefetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.offlineReady).toBe(true);
+    expect(result.current.showOfflineReadyToast).toBe(true);
+    expect(result.current.cachingProgress).toBeNull();
   });
 });

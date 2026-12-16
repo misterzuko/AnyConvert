@@ -1,7 +1,86 @@
+import { createHash } from 'node:crypto';
+import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import path from 'node:path';
+import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+const RUNTIME_ASSET_EXTENSIONS = /\.(?:js|mjs|wasm|avif|webp|svg|png)$/i;
+const PRECACHED_RUNTIME_PATTERNS = [
+  /^assets\/app-[^/]+\.js$/i,
+  /^assets\/workbox-window[^/]*\.js$/i,
+];
+
+function collectFilesRecursively(dir: string, rootDir: string): string[] {
+  if (!existsSync(dir)) return [];
+  const results: string[] = [];
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    const fullPath = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      results.push(...collectFilesRecursively(fullPath, rootDir));
+    } else if (entry.isFile()) {
+      const rel = path.relative(rootDir, fullPath).split(path.sep).join('/');
+      results.push(rel);
+    }
+  }
+  return results;
+}
+
+/**
+ * Generates `dist/offline-manifest.json` containing every runtime converter
+ * module, Web Worker, WASM binary, local font, and icon image so installed PWA
+ * users can download 100% of converters for guaranteed full-offline use while
+ * casual browser visitors remain on lightweight App-Shell-First caching.
+ */
+function offlineManifestPlugin(): Plugin {
+  let outDir = 'dist';
+
+  return {
+    name: 'anyconvert-offline-manifest',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    closeBundle() {
+      // Only emit once for the main app bundle (skip Vite worker sub-builds).
+      if (!existsSync(path.join(outDir, 'index.html'))) {
+        return;
+      }
+
+      const assetFiles = collectFilesRecursively(
+        path.join(outDir, 'assets'),
+        outDir,
+      ).filter(
+        (rel) =>
+          RUNTIME_ASSET_EXTENSIONS.test(rel) &&
+          !PRECACHED_RUNTIME_PATTERNS.some((pattern) => pattern.test(rel)),
+      );
+
+      const fontFiles = collectFilesRecursively(
+        path.join(outDir, 'fonts'),
+        outDir,
+      ).filter((rel) => /\.ttf$/i.test(rel));
+
+      const allRelativePaths = [...assetFiles, ...fontFiles].sort();
+      const assets = allRelativePaths.map((rel) => `/${rel}`);
+
+      const hash = createHash('sha256');
+      for (const rel of allRelativePaths) {
+        const size = statSync(path.join(outDir, rel)).size;
+        hash.update(`${rel}:${size}\n`);
+      }
+      const version = hash.digest('hex').slice(0, 16);
+
+      writeFileSync(
+        path.join(outDir, 'offline-manifest.json'),
+        `${JSON.stringify({ version, assets }, null, 2)}\n`,
+        'utf-8',
+      );
+    },
+  };
+}
 
 export default defineConfig({
   plugins: [
@@ -57,6 +136,7 @@ export default defineConfig({
         ],
       },
       workbox: {
+        importScripts: ['sw-offline-prefetch.js'],
         globPatterns: [
           'index.html',
           'manifest.webmanifest',
@@ -68,15 +148,19 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/_vercel\//],
+        navigateFallbackDenylist: [/^\/_vercel\//, /^\/offline-manifest\.json$/],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/.*\.(?:js|mjs)$/i,
             handler: 'CacheFirst',
             options: {
               cacheName: 'anyconvert-modules',
+              matchOptions: {
+                ignoreVary: true,
+                ignoreSearch: true,
+              },
               expiration: {
-                maxEntries: 150,
+                maxEntries: 300,
                 maxAgeSeconds: 60 * 60 * 24 * 60,
               },
               cacheableResponse: {
@@ -89,8 +173,12 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'anyconvert-heavy-assets',
+              matchOptions: {
+                ignoreVary: true,
+                ignoreSearch: true,
+              },
               expiration: {
-                maxEntries: 40,
+                maxEntries: 100,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
@@ -103,8 +191,12 @@ export default defineConfig({
             handler: 'CacheFirst',
             options: {
               cacheName: 'anyconvert-images',
+              matchOptions: {
+                ignoreVary: true,
+                ignoreSearch: true,
+              },
               expiration: {
-                maxEntries: 80,
+                maxEntries: 150,
                 maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
@@ -115,6 +207,7 @@ export default defineConfig({
         ],
       },
     }),
+    offlineManifestPlugin(),
   ],
   build: {
     rollupOptions: {

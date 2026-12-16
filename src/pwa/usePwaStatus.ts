@@ -10,16 +10,21 @@ import {
 } from './installPromptStore';
 import {
   prefetchAllOfflineAssets,
+  type OfflinePrefetchProgress,
   type OfflinePrefetchSummary,
+  type PrefetchOfflineAssetsOptions,
 } from './offlineCache';
 
 export type RegisterSwFn = (
   options?: RegisterSWOptions,
 ) => (reloadPage?: boolean) => Promise<void>;
 
-export type PrefetchOfflineAssetsFn = () => Promise<OfflinePrefetchSummary>;
+export type PrefetchOfflineAssetsFn = (
+  options?: PrefetchOfflineAssetsOptions,
+) => Promise<OfflinePrefetchSummary>;
 
 export const INSTALL_DISMISSED_SESSION_KEY = 'anyconvert.pwaInstallDismissed';
+export const FULL_OFFLINE_READY_STORAGE_KEY = 'anyconvert.fullOfflineReady';
 
 export interface PwaStatus {
   isOffline: boolean;
@@ -37,6 +42,7 @@ export interface PwaStatus {
   installApp: () => Promise<void>;
   dismissInstall: () => void;
   isCachingOffline: boolean;
+  cachingProgress: OfflinePrefetchProgress | null;
   offlineReady: boolean;
   showOfflineReadyToast: boolean;
   dismissOfflineReady: () => void;
@@ -64,6 +70,30 @@ function readInstallDismissed(): boolean {
 function writeInstallDismissed(): void {
   try {
     window.sessionStorage.setItem(INSTALL_DISMISSED_SESSION_KEY, '1');
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+}
+
+function readFullOfflineReadyMarker(): string | null {
+  try {
+    return window.localStorage.getItem(FULL_OFFLINE_READY_STORAGE_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function readFullOfflineReady(): boolean {
+  const marker = readFullOfflineReadyMarker();
+  return typeof marker === 'string' && marker.length > 0;
+}
+
+function writeFullOfflineReady(version?: string): void {
+  try {
+    window.localStorage.setItem(
+      FULL_OFFLINE_READY_STORAGE_KEY,
+      version && version.length > 0 ? version : '1',
+    );
   } catch {
     // Ignore storage access errors in restricted browsing contexts.
   }
@@ -99,7 +129,11 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
 
   const [isSwInstalling, setIsSwInstalling] = useState(false);
   const [isWarmingFullOffline, setIsWarmingFullOffline] = useState(false);
-  const [offlineReady, setOfflineReady] = useState(false);
+  const [cachingProgress, setCachingProgress] =
+    useState<OfflinePrefetchProgress | null>(null);
+  const [offlineReady, setOfflineReady] = useState<boolean>(
+    () => isAppInstalled() && readFullOfflineReady(),
+  );
   const [showOfflineReadyToast, setShowOfflineReadyToast] = useState(false);
 
   const updateSwRef = useRef<((reloadPage?: boolean) => Promise<void>) | null>(
@@ -111,6 +145,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   const mountedRef = useRef(true);
   const isWarmingRef = useRef(false);
   const warmedFullOfflineRef = useRef(false);
+  const attemptedOnlineCycleRef = useRef(false);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -128,22 +163,44 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
       return;
     }
 
+    attemptedOnlineCycleRef.current = true;
     isWarmingRef.current = true;
-    setIsWarmingFullOffline(true);
+    const hadPreviousReady = readFullOfflineReady();
+    if (!hadPreviousReady) {
+      setIsWarmingFullOffline(true);
+    }
+    setCachingProgress(null);
 
     try {
-      const summary = await prefetchOfflineAssetsFn();
+      const summary = await prefetchOfflineAssetsFn({
+        onProgress(progress) {
+          if (!mountedRef.current) return;
+          setIsWarmingFullOffline(true);
+          setCachingProgress(progress);
+        },
+      });
       if (!mountedRef.current) return;
 
       if (summary.total > 0 && summary.failed === 0) {
         warmedFullOfflineRef.current = true;
+        const previousMarker = readFullOfflineReadyMarker();
+        const nextMarker =
+          summary.version && summary.version.length > 0 ? summary.version : '1';
+        writeFullOfflineReady(summary.version);
         setOfflineReady(true);
-        setShowOfflineReadyToast(true);
+        if (
+          !previousMarker ||
+          summary.downloaded > 0 ||
+          previousMarker !== nextMarker
+        ) {
+          setShowOfflineReadyToast(true);
+        }
       }
     } finally {
       isWarmingRef.current = false;
       if (mountedRef.current) {
         setIsWarmingFullOffline(false);
+        setCachingProgress(null);
       }
     }
   }, [prefetchOfflineAssetsFn]);
@@ -162,7 +219,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   // Only download all converter modules/workers/fonts/images once the app is installed.
   // Non-installed browser visitors stay on lightweight App-Shell precache + on-demand caching.
   useEffect(() => {
-    if (installed && !isOffline) {
+    if (installed && !isOffline && !attemptedOnlineCycleRef.current) {
       void triggerFullOfflineWarmup();
     }
   }, [installed, isOffline, triggerFullOfflineWarmup]);
@@ -174,6 +231,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     };
 
     const handleOnline = () => {
+      attemptedOnlineCycleRef.current = false;
       setIsOffline(false);
       setOfflineDismissed(false);
       void registrationRef.current?.update().catch(() => {});
@@ -204,8 +262,9 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
       },
       onOfflineReady() {
         setIsSwInstalling(false);
-        setOfflineReady(true);
-        setShowOfflineReadyToast(true);
+        if (isAppInstalled() && warmedFullOfflineRef.current) {
+          setOfflineReady(true);
+        }
       },
       onRegisteredSW(_swUrl, registration) {
         registrationRef.current = registration;
@@ -216,13 +275,12 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
             if (!installingWorker) return;
             if (installingWorker.state === 'activated') {
               setIsSwInstalling(false);
-              setOfflineReady(true);
             } else if (installingWorker.state === 'redundant') {
               setIsSwInstalling(false);
             }
           };
           installingWorker.addEventListener('statechange', handleStateChange);
-        } else if (registration?.active) {
+        } else if (registration?.active && isAppInstalled() && readFullOfflineReady()) {
           setOfflineReady(true);
         }
       },
@@ -329,6 +387,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     installApp,
     dismissInstall,
     isCachingOffline: isSwInstalling || isWarmingFullOffline,
+    cachingProgress,
     offlineReady,
     showOfflineReadyToast,
     dismissOfflineReady,
