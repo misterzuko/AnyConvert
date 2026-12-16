@@ -1,7 +1,13 @@
 import type { RefObject } from 'preact';
-import { useCallback, useEffect, useRef, useState } from 'preact/hooks';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from 'preact/hooks';
 
-const EXIT_ANIMATION_FALLBACK_MS = 240;
+const EXIT_ANIMATION_FALLBACK_MS = 260;
 const ENTER_ANIMATION_CLEAR_MS = 280;
 
 function parseCssDurationMs(raw: string | undefined): number {
@@ -19,23 +25,31 @@ function parseCssDurationMs(raw: string | undefined): number {
   return 0;
 }
 
-function shouldAnimateExit(dialogEl: HTMLElement | null): boolean {
-  if (!dialogEl || typeof window === 'undefined') return false;
-  if (
+function prefersReducedMotion(): boolean {
+  return (
+    typeof window !== 'undefined' &&
     typeof window.matchMedia === 'function' &&
     window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  ) {
-    return false;
-  }
+  );
+}
+
+function getActiveExitDurationMs(dialogEl: HTMLElement | null): number {
+  if (!dialogEl || typeof window === 'undefined') return 0;
+  if (prefersReducedMotion()) return 0;
   const style = window.getComputedStyle(dialogEl);
-  if (style.animationName === 'none') return false;
-  return parseCssDurationMs(style.animationDuration) > 0;
+  if (!style.animationName || style.animationName === 'none') return 0;
+  return parseCssDurationMs(style.animationDuration);
 }
 
 /**
  * Coordinates smooth CSS enter and exit animations for modals/bottom sheets,
  * clearing the enter animation once finished so interactive transforms and
  * snap transitions are never overridden by keyframe fill-mode.
+ *
+ * Exit animation availability is inspected AFTER `isClosing` commits to the DOM
+ * (when `.clay-sheet-exit` / `.clay-modal-exit` is actually applied), so closing
+ * after `hasEntered` always plays the slide-down / fade-out animation in real
+ * browsers while still closing synchronously in jsdom tests without CSS.
  */
 export function useAnimatedModalClose(
   isOpen: boolean,
@@ -99,10 +113,26 @@ export function useAnimatedModalClose(
     onClose();
   }, [clearExitTimer, onClose]);
 
+  useLayoutEffect(() => {
+    if (!isClosing) return;
+
+    const durationMs = getActiveExitDurationMs(dialogRef.current);
+    if (durationMs <= 0) {
+      finishClose();
+      return;
+    }
+
+    clearExitTimer();
+    exitTimerRef.current = window.setTimeout(
+      finishClose,
+      Math.max(durationMs + 60, EXIT_ANIMATION_FALLBACK_MS),
+    );
+  }, [isClosing, dialogRef, clearExitTimer, finishClose]);
+
   const startClose = useCallback(() => {
     if (isClosingRef.current) return;
 
-    if (!shouldAnimateExit(dialogRef.current)) {
+    if (prefersReducedMotion() || !dialogRef.current) {
       onClose();
       return;
     }
@@ -111,20 +141,7 @@ export function useAnimatedModalClose(
     setHasEntered(true);
     isClosingRef.current = true;
     setIsClosing(true);
-
-    const durationMs =
-      parseCssDurationMs(
-        dialogRef.current
-          ? window.getComputedStyle(dialogRef.current).animationDuration
-          : undefined,
-      ) || EXIT_ANIMATION_FALLBACK_MS;
-
-    clearExitTimer();
-    exitTimerRef.current = window.setTimeout(
-      finishClose,
-      Math.max(durationMs + 40, EXIT_ANIMATION_FALLBACK_MS),
-    );
-  }, [clearEnterTimer, clearExitTimer, dialogRef, finishClose, onClose]);
+  }, [clearEnterTimer, dialogRef, onClose]);
 
   const handleDialogAnimationEnd = useCallback(
     (event: AnimationEvent) => {

@@ -224,4 +224,140 @@ describe('Interactive bottom sheet drag gestures', () => {
     expect(ul.className).not.toContain('max-h-56');
     expect(ul.className.split(' ')).not.toContain('overflow-y-auto');
   });
+
+  it('plays clay-sheet-exit slide-down animation when swiping down to dismiss after enter completes', () => {
+    const onClose = vi.fn();
+    const originalGetComputedStyle = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+      const base = originalGetComputedStyle(el);
+      if (el instanceof HTMLElement && el.classList.contains('clay-sheet-exit')) {
+        return {
+          ...base,
+          animationName: 'clay-sheet-out',
+          animationDuration: '220ms',
+          transitionDuration: '220ms',
+        } as CSSStyleDeclaration;
+      }
+      return {
+        ...base,
+        animationName: 'none',
+        animationDuration: '0s',
+        transitionDuration: '220ms',
+      } as CSSStyleDeclaration;
+    });
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ConverterModal
+          item={SAMPLE_ITEM}
+          module={FAKE_MODULE}
+          triggerEl={null}
+          onClose={onClose}
+        />
+      </I18nProvider>,
+    );
+
+    const dialog = screen.getByTestId('converter-modal');
+    const handle = screen.getByTestId('sheet-drag-handle');
+
+    // Swipe down past dismiss threshold from default snap
+    sendPointer(handle, 'pointerdown', { pointerId: 10, clientY: 300 });
+    sendPointer(window, 'pointermove', { pointerId: 10, clientY: 360 });
+
+    // Must apply exit animation class and wait for animationend instead of disappearing instantly
+    expect(dialog.className).toContain('clay-sheet-exit');
+    expect(onClose).not.toHaveBeenCalled();
+
+    fireEvent.animationEnd(dialog);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('counter-translates centered inner content during GPU collapse from fullscreen and swaps cleanly on transitionend', () => {
+    const originalGetComputedStyle = window.getComputedStyle;
+    vi.spyOn(window, 'getComputedStyle').mockImplementation((el: Element) => {
+      const base = originalGetComputedStyle(el);
+      return {
+        ...base,
+        paddingTop: '8px',
+        paddingBottom: '20px',
+        transitionDuration: '220ms',
+      } as CSSStyleDeclaration;
+    });
+
+    render(
+      <I18nProvider initialLocale="en">
+        <ConverterModal
+          item={SAMPLE_ITEM}
+          module={FAKE_MODULE}
+          triggerEl={null}
+          onClose={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    const dialog = screen.getByTestId('converter-modal');
+    const handle = screen.getByTestId('sheet-drag-handle');
+    const dragZone = handle.parentElement as HTMLElement;
+    const bodyEl = screen.getByTestId('converter-modal-body');
+    const innerEl = bodyEl.firstElementChild as HTMLElement;
+
+    // Mock realistic mobile dimensions (viewport 844px, header 76px, inner 316px -> natural 420px)
+    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue({
+      top: 424,
+      height: 420,
+      left: 0,
+      right: 390,
+      bottom: 844,
+      width: 390,
+      x: 0,
+      y: 424,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(dragZone, 'getBoundingClientRect').mockReturnValue({
+      top: 0,
+      height: 76,
+      left: 0,
+      right: 390,
+      bottom: 76,
+      width: 390,
+      x: 0,
+      y: 0,
+      toJSON: () => ({}),
+    });
+    vi.spyOn(innerEl, 'getBoundingClientRect').mockReturnValue({
+      top: 300,
+      height: 316,
+      left: 0,
+      right: 390,
+      bottom: 616,
+      width: 390,
+      x: 0,
+      y: 300,
+      toJSON: () => ({}),
+    });
+    Object.defineProperty(bodyEl, 'clientHeight', { configurable: true, value: 768 });
+    Object.defineProperty(bodyEl, 'scrollHeight', { configurable: true, value: 768 });
+
+    // Expand to full screen first
+    sendPointer(handle, 'pointerdown', { pointerId: 11, clientY: 500 });
+    sendPointer(window, 'pointermove', { pointerId: 11, clientY: 440 });
+    expect(dialog.getAttribute('data-sheet-snap')).toBe('expanded');
+
+    // Swipe down from full screen -> animates dialog down by +424px and inner content up by -212px
+    sendPointer(handle, 'pointerdown', { pointerId: 12, clientY: 40 });
+    sendPointer(window, 'pointermove', { pointerId: 12, clientY: 100 });
+
+    expect(dialog.getAttribute('data-sheet-snap')).toBe('expanded');
+    expect(dialog.style.transform).toBe('translate3d(0, 424px, 0)');
+    expect(innerEl.style.transform).toBe('translate3d(0, -212px, 0)');
+
+    // Complete GPU transition -> atomically switches to default and clears transforms
+    const transitionEnd = new Event('transitionend', { bubbles: true });
+    Object.defineProperty(transitionEnd, 'propertyName', { value: 'transform' });
+    fireEvent(dialog, transitionEnd);
+
+    expect(dialog.getAttribute('data-sheet-snap')).toBe('default');
+    expect(dialog.style.transform).toBe('');
+    expect(innerEl.style.transform).toBe('');
+  });
 });

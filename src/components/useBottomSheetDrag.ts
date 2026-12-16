@@ -70,6 +70,52 @@ function shouldRunGpuSnapAnimation(dialogEl: HTMLElement | null): boolean {
   return parseTransitionDurationMs(style.transitionDuration) > 0;
 }
 
+interface CenteredBodyMetrics {
+  innerEl: HTMLElement;
+  myAutoOffset: number;
+  naturalSheetHeight: number;
+}
+
+/**
+ * Measures the vertically centered inner wrapper inside `ConverterModal` (if any)
+ * so GPU sheet translations can counter-translate it by `-myAutoOffset` and land
+ * at the exact pixel position of the target snap with 0px jump and 0 reflow frames.
+ */
+function measureCenteredBody(
+  dialogEl: HTMLElement | null,
+  dragZoneEl: HTMLElement | null,
+  viewportH: number,
+): CenteredBodyMetrics | null {
+  if (!dialogEl) return null;
+  const bodyEl = dialogEl.querySelector<HTMLElement>(
+    '[data-testid="converter-modal-body"]',
+  );
+  const innerEl = bodyEl?.firstElementChild;
+  if (!bodyEl || !(innerEl instanceof HTMLElement)) return null;
+
+  const style = window.getComputedStyle(bodyEl);
+  const padTop = Number.parseFloat(style.paddingTop) || 0;
+  const padBottom = Number.parseFloat(style.paddingBottom) || 0;
+  const padY = padTop + padBottom;
+  const headerH = dragZoneEl?.getBoundingClientRect().height || 0;
+  const innerH = innerEl.getBoundingClientRect().height || 0;
+  const bodyH = bodyEl.clientHeight || Math.max(0, viewportH - headerH);
+
+  const naturalSheetHeight =
+    headerH > 0 && innerH > 0
+      ? Math.min(viewportH, Math.round(headerH + innerH + padY))
+      : 0;
+
+  if (bodyEl.scrollHeight > bodyEl.clientHeight + 2) {
+    return { innerEl, myAutoOffset: 0, naturalSheetHeight };
+  }
+
+  const myAutoOffset =
+    innerH > 0 ? Math.max(0, Math.round((bodyH - padY - innerH) / 2)) : 0;
+
+  return { innerEl, myAutoOffset, naturalSheetHeight };
+}
+
 export interface BottomSheetDragOptions {
   isOpen: boolean;
   isClosing: boolean;
@@ -103,6 +149,7 @@ export function useBottomSheetDrag({
 
   const defaultHeightRef = useRef<number>(0);
   const pendingExpandFromYRef = useRef<number | null>(null);
+  const pendingCollapseCleanupRef = useRef(false);
   const animTimerRef = useRef<number | null>(null);
   const animFrameRef = useRef<number | null>(null);
   const isAnimatingCollapseRef = useRef(false);
@@ -131,6 +178,15 @@ export function useBottomSheetDrag({
     if (!dialogEl) return;
     dialogEl.style.transition = '';
     dialogEl.style.transform = '';
+    dialogEl.style.borderTopLeftRadius = '';
+    dialogEl.style.borderTopRightRadius = '';
+    const innerEl = dialogEl.querySelector<HTMLElement>(
+      '[data-testid="converter-modal-body"] > :first-child',
+    );
+    if (innerEl) {
+      innerEl.style.transition = '';
+      innerEl.style.transform = '';
+    }
   }, [dialogRef]);
 
   useEffect(() => {
@@ -139,6 +195,7 @@ export function useBottomSheetDrag({
       dragStateRef.current = null;
       defaultHeightRef.current = 0;
       pendingExpandFromYRef.current = null;
+      pendingCollapseCleanupRef.current = false;
       clearInlineTransform();
       setSnap('default');
     }
@@ -146,20 +203,67 @@ export function useBottomSheetDrag({
 
   useEffect(() => clearPendingAnimations, [clearPendingAnimations]);
 
-  // Pure-GPU FLIP expand animation: runs once right after switching to `expanded`
-  // by translating from the previous top offset to 0 (compositor-only, 0 layout frames).
+  // Synchronize atomic DOM transform cleanup when collapsing to `default` AND
+  // run pure-GPU FLIP expand animation when switching to `expanded`.
   useLayoutEffect(() => {
-    if (snap !== 'expanded') return;
+    const dialogEl = dialogRef.current;
+
+    if (snap === 'default') {
+      if (!pendingCollapseCleanupRef.current) return;
+      pendingCollapseCleanupRef.current = false;
+      if (!dialogEl) return;
+
+      const innerEl = dialogEl.querySelector<HTMLElement>(
+        '[data-testid="converter-modal-body"] > :first-child',
+      );
+      dialogEl.style.transition = 'none';
+      dialogEl.style.transform = '';
+      dialogEl.style.borderTopLeftRadius = '';
+      dialogEl.style.borderTopRightRadius = '';
+      if (innerEl) {
+        innerEl.style.transition = 'none';
+        innerEl.style.transform = '';
+      }
+
+      if (typeof requestAnimationFrame === 'function') {
+        animFrameRef.current = requestAnimationFrame(() => {
+          animFrameRef.current = null;
+          if (dialogRef.current) {
+            dialogRef.current.style.transition = '';
+          }
+          if (innerEl) {
+            innerEl.style.transition = '';
+          }
+        });
+      } else {
+        dialogEl.style.transition = '';
+        if (innerEl) innerEl.style.transition = '';
+      }
+      return;
+    }
+
+    // snap === 'expanded': Pure-GPU FLIP glide up from previous top offset to 0.
     const startOffsetY = pendingExpandFromYRef.current;
     pendingExpandFromYRef.current = null;
     if (startOffsetY === null || startOffsetY <= 8) return;
-
-    const dialogEl = dialogRef.current;
     if (!dialogEl || !shouldRunGpuSnapAnimation(dialogEl)) return;
 
     clearPendingAnimations();
+    const roundedOffset = Math.round(startOffsetY);
+    const bodyMetrics = measureCenteredBody(
+      dialogEl,
+      dragZoneRef.current,
+      getViewportHeight(),
+    );
+    const innerEl = bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
+    const innerShiftY = bodyMetrics ? -bodyMetrics.myAutoOffset : 0;
+
     dialogEl.style.transition = 'none';
-    dialogEl.style.transform = `translate3d(0, ${Math.round(startOffsetY)}px, 0)`;
+    dialogEl.style.transform = `translate3d(0, ${roundedOffset}px, 0)`;
+    if (innerEl && innerShiftY !== 0) {
+      innerEl.style.transition = 'none';
+      innerEl.style.transform = `translate3d(0, ${innerShiftY}px, 0)`;
+    }
 
     const raf =
       typeof requestAnimationFrame === 'function'
@@ -169,19 +273,27 @@ export function useBottomSheetDrag({
     animFrameRef.current = raf(() => {
       animFrameRef.current = null;
       if (!dialogRef.current) return;
-      // Commit start transform before enabling compositor transition.
+      // Commit inverted start transform before enabling compositor transition.
       void dialogRef.current.offsetHeight;
       dialogRef.current.style.transition = '';
       dialogRef.current.style.transform = 'translate3d(0, 0, 0)';
+      if (innerEl && innerShiftY !== 0) {
+        innerEl.style.transition = `transform ${GPU_SNAP_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        innerEl.style.transform = 'translate3d(0, 0, 0)';
+      }
 
       animTimerRef.current = window.setTimeout(() => {
         animTimerRef.current = null;
         if (dialogRef.current) {
           dialogRef.current.style.transform = '';
         }
+        if (innerEl) {
+          innerEl.style.transition = '';
+          innerEl.style.transform = '';
+        }
       }, GPU_SNAP_DURATION_MS + 30);
     });
-  }, [snap, dialogRef, clearPendingAnimations]);
+  }, [snap, dialogRef, dragZoneRef, clearPendingAnimations]);
 
   const triggerExpand = useCallback(() => {
     const dialogEl = dialogRef.current;
@@ -198,10 +310,17 @@ export function useBottomSheetDrag({
   const triggerCollapseToDefault = useCallback(() => {
     const dialogEl = dialogRef.current;
     const viewportH = getViewportHeight();
+    const bodyMetrics = measureCenteredBody(
+      dialogEl,
+      dragZoneRef.current,
+      viewportH,
+    );
     const targetDefaultH =
-      defaultHeightRef.current > 0
-        ? defaultHeightRef.current
-        : Math.round(viewportH * 0.78);
+      fitContentOnMobile && bodyMetrics && bodyMetrics.naturalSheetHeight > 0
+        ? bodyMetrics.naturalSheetHeight
+        : defaultHeightRef.current > 0
+          ? defaultHeightRef.current
+          : Math.round(viewportH * 0.78);
     const collapseOffsetY = Math.max(0, Math.round(viewportH - targetDefaultH));
 
     if (
@@ -215,30 +334,31 @@ export function useBottomSheetDrag({
       return;
     }
 
-    // Slide the full-screen sheet down purely on GPU compositor, then commit `default`
-    // snap in a single frame with zero layout reflow during the animation.
+    // Slide full-screen sheet down purely on GPU compositor while counter-translating
+    // centered inner content by `-myAutoOffset` so content lands at the exact
+    // pixel of `default` snap (never sliding off-screen into empty space), then swap
+    // atomically in `useLayoutEffect([snap])`.
     clearPendingAnimations();
     isAnimatingCollapseRef.current = true;
+    const innerEl = bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
+    const innerShiftY = bodyMetrics ? -bodyMetrics.myAutoOffset : 0;
+
+    dialogEl.style.borderTopLeftRadius = '24px';
+    dialogEl.style.borderTopRightRadius = '24px';
     dialogEl.style.transition = '';
     dialogEl.style.transform = `translate3d(0, ${collapseOffsetY}px, 0)`;
+    if (innerEl && innerShiftY !== 0) {
+      innerEl.style.transition = `transform ${GPU_SNAP_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      innerEl.style.transform = `translate3d(0, ${innerShiftY}px, 0)`;
+    }
 
     const finishCollapse = () => {
       if (!isAnimatingCollapseRef.current) return;
       isAnimatingCollapseRef.current = false;
       clearPendingAnimations();
-      if (dialogRef.current) {
-        dialogRef.current.style.transition = 'none';
-        dialogRef.current.style.transform = '';
-      }
+      // Keep transform intact until Preact commits `snap = 'default'` in useLayoutEffect.
+      pendingCollapseCleanupRef.current = true;
       setSnap('default');
-      if (typeof requestAnimationFrame === 'function') {
-        animFrameRef.current = requestAnimationFrame(() => {
-          animFrameRef.current = null;
-          if (dialogRef.current) {
-            dialogRef.current.style.transition = '';
-          }
-        });
-      }
     };
 
     const handleTransitionEnd = (event: TransitionEvent) => {
@@ -252,7 +372,7 @@ export function useBottomSheetDrag({
       dialogEl.removeEventListener('transitionend', handleTransitionEnd);
       finishCollapse();
     }, GPU_SNAP_DURATION_MS + 30);
-  }, [clearInlineTransform, clearPendingAnimations, dialogRef]);
+  }, [clearInlineTransform, clearPendingAnimations, dialogRef, dragZoneRef, fitContentOnMobile]);
 
   useLayoutEffect(() => {
     if (!isOpen) return;
