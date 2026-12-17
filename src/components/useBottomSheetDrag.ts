@@ -58,6 +58,9 @@ function parseTransitionDurationMs(raw: string | undefined): number {
   return 0;
 }
 
+const GPU_SNAP_EASING = 'cubic-bezier(0.22, 1, 0.36, 1)';
+const GPU_SNAP_TRANSITION = `transform ${GPU_SNAP_DURATION_MS}ms ${GPU_SNAP_EASING}`;
+
 function shouldRunGpuSnapAnimation(dialogEl: HTMLElement | null): boolean {
   if (!dialogEl || typeof window === 'undefined') return false;
   if (
@@ -67,6 +70,12 @@ function shouldRunGpuSnapAnimation(dialogEl: HTMLElement | null): boolean {
     return false;
   }
   const style = window.getComputedStyle(dialogEl);
+  const rawToken =
+    typeof style.getPropertyValue === 'function'
+      ? style.getPropertyValue('--sheet-snap-duration')
+      : '';
+  const tokenDuration = parseTransitionDurationMs(rawToken);
+  if (tokenDuration > 0) return true;
   return parseTransitionDurationMs(style.transitionDuration) > 0;
 }
 
@@ -176,6 +185,7 @@ export function useBottomSheetDrag({
   const clearInlineTransform = useCallback(() => {
     const dialogEl = dialogRef.current;
     if (!dialogEl) return;
+    dialogEl.style.willChange = '';
     dialogEl.style.transition = '';
     dialogEl.style.transform = '';
     dialogEl.style.borderTopLeftRadius = '';
@@ -213,31 +223,20 @@ export function useBottomSheetDrag({
       pendingCollapseCleanupRef.current = false;
       if (!dialogEl) return;
 
+      // `.clay-sheet-transition` has NO permanent CSS `transition`, so clearing
+      // inline `transition` & `transform` here is guaranteed 100% instantaneous
+      // with zero risk of a phantom reverse transition from below the viewport.
       const innerEl = dialogEl.querySelector<HTMLElement>(
         '[data-testid="converter-modal-body"] > :first-child',
       );
-      dialogEl.style.transition = 'none';
+      dialogEl.style.willChange = '';
+      dialogEl.style.transition = '';
       dialogEl.style.transform = '';
       dialogEl.style.borderTopLeftRadius = '';
       dialogEl.style.borderTopRightRadius = '';
       if (innerEl) {
-        innerEl.style.transition = 'none';
+        innerEl.style.transition = '';
         innerEl.style.transform = '';
-      }
-
-      if (typeof requestAnimationFrame === 'function') {
-        animFrameRef.current = requestAnimationFrame(() => {
-          animFrameRef.current = null;
-          if (dialogRef.current) {
-            dialogRef.current.style.transition = '';
-          }
-          if (innerEl) {
-            innerEl.style.transition = '';
-          }
-        });
-      } else {
-        dialogEl.style.transition = '';
-        if (innerEl) innerEl.style.transition = '';
       }
       return;
     }
@@ -250,14 +249,17 @@ export function useBottomSheetDrag({
 
     clearPendingAnimations();
     const roundedOffset = Math.round(startOffsetY);
+    const expandedH = dialogEl.getBoundingClientRect().height || getViewportHeight();
     const bodyMetrics = measureCenteredBody(
       dialogEl,
       dragZoneRef.current,
-      getViewportHeight(),
+      expandedH,
     );
-    const innerEl = bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
+    const innerEl =
+      bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
     const innerShiftY = bodyMetrics ? -bodyMetrics.myAutoOffset : 0;
 
+    dialogEl.style.willChange = 'transform';
     dialogEl.style.transition = 'none';
     dialogEl.style.transform = `translate3d(0, ${roundedOffset}px, 0)`;
     if (innerEl && innerShiftY !== 0) {
@@ -272,26 +274,42 @@ export function useBottomSheetDrag({
 
     animFrameRef.current = raf(() => {
       animFrameRef.current = null;
-      if (!dialogRef.current) return;
+      const el = dialogRef.current;
+      if (!el) return;
       // Commit inverted start transform before enabling compositor transition.
-      void dialogRef.current.offsetHeight;
-      dialogRef.current.style.transition = '';
-      dialogRef.current.style.transform = 'translate3d(0, 0, 0)';
+      void el.offsetHeight;
+      el.style.transition = GPU_SNAP_TRANSITION;
+      el.style.transform = 'translate3d(0, 0, 0)';
       if (innerEl && innerShiftY !== 0) {
-        innerEl.style.transition = `transform ${GPU_SNAP_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+        innerEl.style.transition = GPU_SNAP_TRANSITION;
         innerEl.style.transform = 'translate3d(0, 0, 0)';
       }
 
-      animTimerRef.current = window.setTimeout(() => {
-        animTimerRef.current = null;
-        if (dialogRef.current) {
-          dialogRef.current.style.transform = '';
+      const finishExpand = () => {
+        if (animTimerRef.current !== null) {
+          window.clearTimeout(animTimerRef.current);
+          animTimerRef.current = null;
         }
+        el.removeEventListener('transitionend', handleTransitionEnd);
+        el.style.willChange = '';
+        el.style.transition = '';
+        el.style.transform = '';
         if (innerEl) {
           innerEl.style.transition = '';
           innerEl.style.transform = '';
         }
-      }, GPU_SNAP_DURATION_MS + 30);
+      };
+
+      const handleTransitionEnd = (event: TransitionEvent) => {
+        if (event.target !== el || event.propertyName !== 'transform') return;
+        finishExpand();
+      };
+      el.addEventListener('transitionend', handleTransitionEnd);
+
+      animTimerRef.current = window.setTimeout(
+        finishExpand,
+        GPU_SNAP_DURATION_MS + 30,
+      );
     });
   }, [snap, dialogRef, dragZoneRef, clearPendingAnimations]);
 
@@ -309,19 +327,19 @@ export function useBottomSheetDrag({
 
   const triggerCollapseToDefault = useCallback(() => {
     const dialogEl = dialogRef.current;
-    const viewportH = getViewportHeight();
+    const expandedH = dialogEl?.getBoundingClientRect().height || getViewportHeight();
     const bodyMetrics = measureCenteredBody(
       dialogEl,
       dragZoneRef.current,
-      viewportH,
+      expandedH,
     );
     const targetDefaultH =
       fitContentOnMobile && bodyMetrics && bodyMetrics.naturalSheetHeight > 0
         ? bodyMetrics.naturalSheetHeight
         : defaultHeightRef.current > 0
           ? defaultHeightRef.current
-          : Math.round(viewportH * 0.78);
-    const collapseOffsetY = Math.max(0, Math.round(viewportH - targetDefaultH));
+          : Math.round(expandedH * 0.78);
+    const collapseOffsetY = Math.max(0, Math.round(expandedH - targetDefaultH));
 
     if (
       !dialogEl ||
@@ -336,19 +354,30 @@ export function useBottomSheetDrag({
 
     // Slide full-screen sheet down purely on GPU compositor while counter-translating
     // centered inner content by `-myAutoOffset` so content lands at the exact
-    // pixel of `default` snap (never sliding off-screen into empty space), then swap
-    // atomically in `useLayoutEffect([snap])`.
+    // pixel of `default` snap, then swap atomically in `useLayoutEffect([snap])`.
     clearPendingAnimations();
     isAnimatingCollapseRef.current = true;
-    const innerEl = bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
+    const innerEl =
+      bodyMetrics && bodyMetrics.myAutoOffset > 0 ? bodyMetrics.innerEl : null;
     const innerShiftY = bodyMetrics ? -bodyMetrics.myAutoOffset : 0;
 
+    // Seed explicit start transforms and flush once so Chrome always interpolates
+    // cleanly from 0px -> collapseOffsetY without skipping the start frame.
+    dialogEl.style.willChange = 'transform';
+    dialogEl.style.transition = 'none';
+    dialogEl.style.transform = 'translate3d(0, 0, 0)';
     dialogEl.style.borderTopLeftRadius = '24px';
     dialogEl.style.borderTopRightRadius = '24px';
-    dialogEl.style.transition = '';
+    if (innerEl && innerShiftY !== 0) {
+      innerEl.style.transition = 'none';
+      innerEl.style.transform = 'translate3d(0, 0, 0)';
+    }
+    void dialogEl.offsetHeight;
+
+    dialogEl.style.transition = GPU_SNAP_TRANSITION;
     dialogEl.style.transform = `translate3d(0, ${collapseOffsetY}px, 0)`;
     if (innerEl && innerShiftY !== 0) {
-      innerEl.style.transition = `transform ${GPU_SNAP_DURATION_MS}ms cubic-bezier(0.22, 1, 0.36, 1)`;
+      innerEl.style.transition = GPU_SNAP_TRANSITION;
       innerEl.style.transform = `translate3d(0, ${innerShiftY}px, 0)`;
     }
 

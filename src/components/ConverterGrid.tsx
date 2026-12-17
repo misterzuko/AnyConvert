@@ -49,6 +49,8 @@ export function ConverterGrid({
     );
   }
 
+  const shouldAnimateCards = items.length <= 8;
+
   return (
     <div
       data-testid="converter-results-grid"
@@ -57,8 +59,12 @@ export function ConverterGrid({
       {items.map((item, index) => (
         <div
           key={item.id}
-          className="clay-card-enter w-[calc(50%-0.375rem)] sm:w-[calc(33.333%-0.75rem)] md:w-[calc(25%-0.9375rem)]"
-          style={{ animationDelay: `${index * 45}ms` }}
+          className={`clay-grid-item ${
+            shouldAnimateCards ? 'clay-card-enter ' : ''
+          }w-[calc(50%-0.375rem)] sm:w-[calc(33.333%-0.75rem)] md:w-[calc(25%-0.9375rem)]`}
+          style={
+            shouldAnimateCards ? { animationDelay: `${index * 45}ms` } : undefined
+          }
         >
           <ConverterCard item={item} onSelect={onSelectConverter} />
         </div>

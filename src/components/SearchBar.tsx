@@ -61,6 +61,7 @@ export function SearchBar({
     <div ref={containerRef} className="relative mx-auto w-full max-w-2xl">
       <form
         role="search"
+        className="relative z-10"
         onSubmit={(event) => {
           event.preventDefault();
           setIsShortcutsOpen(false);
@@ -117,7 +118,7 @@ export function SearchBar({
           data-testid="frequent-search-panel"
           role="region"
           aria-label={t.frequentSearch.title}
-          className="clay-surface clay-modal-enter absolute inset-x-0 top-full z-30 mt-2.5 max-h-[62dvh] overflow-y-auto rounded-2xl p-3 text-left sm:p-4"
+          className="clay-surface clay-modal-enter absolute inset-x-0 top-full z-[60] mt-2.5 max-h-[62dvh] overflow-y-auto rounded-2xl p-3 text-left sm:p-4"
         >
           <div className="mb-2.5 flex items-center justify-between gap-2 px-1">
             <p className="inline-flex items-center gap-1.5 text-xs font-bold tracking-wide text-slate-800 uppercase sm:text-[13px]">

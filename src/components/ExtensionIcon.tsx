@@ -22,6 +22,13 @@ const IMG_SIZE_CLASSES: Record<NonNullable<ExtensionIconProps['size']>, string> 
   responsive: 'h-7 w-7 sm:h-10 sm:w-10',
 };
 
+const IMG_PIXEL_SIZES: Record<NonNullable<ExtensionIconProps['size']>, number> = {
+  sm: 28,
+  md: 36,
+  lg: 44,
+  responsive: 40,
+};
+
 const PLACEHOLDER_TEXT_CLASSES: Record<
   NonNullable<ExtensionIconProps['size']>,
   string
@@ -45,6 +52,7 @@ export function ExtensionIcon({
   const asset = EXTENSION_ASSETS[format];
   const tileClasses = TILE_SIZE_CLASSES[size];
   const imgClasses = IMG_SIZE_CLASSES[size];
+  const imgPx = IMG_PIXEL_SIZES[size];
   const placeholderTextClasses = PLACEHOLDER_TEXT_CLASSES[size];
 
   return (
@@ -58,6 +66,9 @@ export function ExtensionIcon({
             src={asset.src}
             alt={decorative ? '' : asset.label}
             aria-hidden={decorative ? true : undefined}
+            width={imgPx}
+            height={imgPx}
+            loading="lazy"
             className={`${imgClasses} object-contain`}
             decoding="async"
           />

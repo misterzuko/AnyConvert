@@ -25,6 +25,7 @@ import { I18nProvider, useI18n } from './i18n/useI18n';
 import { hasConverterModule } from './module/registry';
 import type { ImageToPdfPreset } from './module/types';
 import { usePwaStatus } from './pwa/usePwaStatus';
+import { useChristmasThemeActive } from './theme/christmasTheme';
 import merryHatAvif from './img/optimized/MerryHat.avif';
 import merryHatImg from './img/optimized/MerryHat.webp';
 
@@ -163,6 +164,7 @@ function LandingWorkspace() {
     handleSelectConverter(item, triggerEl, preset);
   };
 
+  const isChristmasTheme = useChristmasThemeActive();
   const firstSpaceIdx = t.hero.tagline.indexOf(' ');
   const heroFirstWord =
     firstSpaceIdx === -1
@@ -173,7 +175,9 @@ function LandingWorkspace() {
 
   return (
     <div id="top" className="light-clay-backdrop relative flex min-h-screen flex-col">
-      <SnowOverlay />
+      {isChristmasTheme && (
+        <SnowOverlay paused={Boolean(selectedTool || lookMoreState.isOpen)} />
+      )}
 
       <Navbar
         canInstallApp={pwaStatus.canTriggerNativeInstall}
@@ -181,24 +185,30 @@ function LandingWorkspace() {
         onInstallApp={() => void pwaStatus.installApp()}
       />
 
-      <main className="relative z-10 mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
-        <section aria-label={t.brand.name} className="relative z-20 text-center">
-          <h1 className="mx-auto max-w-3xl text-balance text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
-            <span className="relative inline-block leading-none whitespace-nowrap">
-              <picture className="contents">
-                <source srcSet={merryHatAvif} type="image/avif" />
-                <img
-                  src={merryHatImg}
-                  alt=""
-                  aria-hidden="true"
-                  data-testid="hero-merry-hat"
-                  decoding="async"
-                  className="pointer-events-none absolute -top-[0.43em] -left-[0.48em] z-10 h-[1.12em] w-[1.12em] max-w-none -rotate-[37deg] select-none drop-shadow-[0_2px_4px_rgba(15,23,42,0.16)]"
-                />
-              </picture>
-              {heroFirstWord}
-            </span>
-            {heroRestTagline}
+      <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
+        <section aria-label={t.brand.name} className="relative text-center">
+          <h1 className="relative z-10 mx-auto max-w-3xl text-balance text-2xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+            {isChristmasTheme ? (
+              <>
+                <span className="relative inline-block leading-none whitespace-nowrap">
+                  <picture className="contents">
+                    <source srcSet={merryHatAvif} type="image/avif" />
+                    <img
+                      src={merryHatImg}
+                      alt=""
+                      aria-hidden="true"
+                      data-testid="hero-merry-hat"
+                      decoding="async"
+                      className="pointer-events-none absolute -top-[0.43em] -left-[0.48em] z-10 h-[1.12em] w-[1.12em] max-w-none -rotate-[37deg] select-none sm:drop-shadow-[0_2px_4px_rgba(15,23,42,0.16)]"
+                    />
+                  </picture>
+                  {heroFirstWord}
+                </span>
+                {heroRestTagline}
+              </>
+            ) : (
+              t.hero.tagline
+            )}
           </h1>
 
           <div className="mt-7">
@@ -210,7 +220,7 @@ function LandingWorkspace() {
           </div>
         </section>
 
-        <div ref={connectorAreaRef} className="relative">
+        <div ref={connectorAreaRef} className="relative z-10">
           <ConnectorOverlay
             containerRef={connectorAreaRef}
             selectedCategory={selectedCategory}

@@ -18,6 +18,8 @@ describe('Quick Search button frequently searched shortcuts', () => {
 
     const panel = screen.getByTestId('frequent-search-panel');
     expect(panel).toBeTruthy();
+    expect(panel.className).toContain('z-[60]');
+    expect(screen.getByRole('main').className.split(/\s+/)).not.toContain('z-10');
     expect(screen.getByText('Frequently Searched')).toBeTruthy();
     expect(screen.getByTestId('frequent-shortcut-scanner-pdf').textContent).toBe(
       'Scanner',

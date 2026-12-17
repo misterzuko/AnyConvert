@@ -382,8 +382,7 @@ body {
   }
 
   .clay-sheet-transition {
-    transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
-    will-change: transform;
+    --sheet-snap-duration: 220ms;
   }
 
   .clay-backdrop-transition {
@@ -422,9 +421,19 @@ body {
     animation-duration: 160ms;
     animation-delay: 0ms !important;
   }
+
+  .clay-grid-item {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 136px;
+  }
 }
 
 @media (hover: none) {
+  .clay-card,
+  .clay-pill {
+    transition: none;
+  }
+
   .clay-card:hover {
     background-color: var(--surface-clay);
     border-color: var(--border-rim);
@@ -455,23 +464,6 @@ body {
   }
 }
 
-.snow-overlay-mask {
-  -webkit-mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.88) 48%,
-    rgba(0, 0, 0, 0.36) 80%,
-    transparent 96%
-  );
-  mask-image: linear-gradient(
-    to bottom,
-    rgba(0, 0, 0, 1) 0%,
-    rgba(0, 0, 0, 0.88) 48%,
-    rgba(0, 0, 0, 0.36) 80%,
-    transparent 96%
-  );
-}
-
 .snow-flake {
   position: absolute;
   top: 0;
@@ -483,9 +475,28 @@ body {
   animation-iteration-count: infinite;
 }
 
+.snow-paused .snow-flake {
+  animation-play-state: paused;
+  will-change: auto;
+}
+
 @media (min-width: 640px) {
   .snow-overlay-mask {
     --snow-scale: 1.2;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.88) 48%,
+      rgba(0, 0, 0, 0.36) 80%,
+      transparent 96%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 1) 0%,
+      rgba(0, 0, 0, 0.88) 48%,
+      rgba(0, 0, 0, 0.36) 80%,
+      transparent 96%
+    );
   }
 }
 

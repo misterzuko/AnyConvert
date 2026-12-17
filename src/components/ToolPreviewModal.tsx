@@ -74,7 +74,7 @@ export function ToolPreviewModal({ item, triggerEl, onClose }: ToolPreviewModalP
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/35 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 sm:bg-slate-900/35 sm:backdrop-blur-xs"
     >
       <div
         role="dialog"

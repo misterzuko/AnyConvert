@@ -100,8 +100,7 @@ export function Navbar({
               src={anyConvertLogo}
               alt={t.brand.logoAlt}
               decoding="async"
-              className="h-10 w-auto sm:h-12"
-              style={{ filter: 'drop-shadow(0 2px 6px rgba(15, 23, 42, 0.16))' }}
+              className="h-10 w-auto sm:h-12 sm:drop-shadow-[0_2px_6px_rgba(15,23,42,0.16)]"
             />
           </picture>
         </a>
@@ -141,9 +140,8 @@ export function Navbar({
               }`}
             >
               <Languages
-                className="h-6 w-6 sm:h-7 sm:w-7"
+                className="h-6 w-6 sm:h-7 sm:w-7 sm:drop-shadow-[0_2px_5px_rgba(15,23,42,0.12)]"
                 strokeWidth={1.9}
-                style={{ filter: 'drop-shadow(0 2px 5px rgba(15, 23, 42, 0.12))' }}
                 aria-hidden="true"
               />
             </button>

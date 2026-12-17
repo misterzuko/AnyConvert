@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { fireEvent, render, screen } from '@testing-library/preact';
 import { App } from '../App';
 
@@ -8,18 +8,22 @@ describe('Landing page progressive converter disclosure', () => {
     document.documentElement.lang = '';
   });
 
-  it('renders Navbar AnyConvert logo, tagline, wide SearchBar, 4 File Types, and Footer initially without converter cards', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('renders Navbar AnyConvert logo, tagline, wide SearchBar, 4 File Types, and Footer initially without converter cards (Christmas theme archived before Dec 20)', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 17, 9, 0, 0));
+
     render(<App />);
 
     expect(screen.getByAltText('AnyConvert')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'This App is Yours, A Personal Converter',
     );
-    const merryHat = screen.getByTestId('hero-merry-hat') as HTMLImageElement;
-    expect(merryHat.getAttribute('aria-hidden')).toBe('true');
-    expect(merryHat.className).toContain('-rotate-[37deg]');
-    expect(merryHat.className).toContain('z-10');
-    expect(merryHat.closest('span')?.className).toContain('leading-none');
+    expect(screen.queryByTestId('hero-merry-hat')).toBeNull();
+    expect(screen.queryByTestId('snow-overlay')).toBeNull();
     expect(screen.getByRole('search')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Quick Search' })).toBeTruthy();
 
@@ -36,6 +40,20 @@ describe('Landing page progressive converter disclosure', () => {
     expect(footer.textContent).not.toContain('AnyConvert');
     const githubLink = screen.getByRole('link', { name: /GitHub/i });
     expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');
+  });
+
+  it('automatically activates MerryHat and SnowOverlay starting December 20', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 20, 0, 0, 0));
+
+    render(<App />);
+
+    expect(screen.getByTestId('snow-overlay')).toBeTruthy();
+    const merryHat = screen.getByTestId('hero-merry-hat') as HTMLImageElement;
+    expect(merryHat.getAttribute('aria-hidden')).toBe('true');
+    expect(merryHat.className).toContain('-rotate-[37deg]');
+    expect(merryHat.className).toContain('z-10');
+    expect(merryHat.closest('span')?.className).toContain('leading-none');
   });
 
   it('reveals matching converters when clicking a file type and toggles off when clicked again', () => {

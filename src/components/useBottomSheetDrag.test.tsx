@@ -280,7 +280,8 @@ describe('Interactive bottom sheet drag gestures', () => {
         ...base,
         paddingTop: '8px',
         paddingBottom: '20px',
-        transitionDuration: '220ms',
+        getPropertyValue: (prop: string) =>
+          prop === '--sheet-snap-duration' ? '220ms' : '',
       } as CSSStyleDeclaration;
     });
 
@@ -301,17 +302,20 @@ describe('Interactive bottom sheet drag gestures', () => {
     const bodyEl = screen.getByTestId('converter-modal-body');
     const innerEl = bodyEl.firstElementChild as HTMLElement;
 
-    // Mock realistic mobile dimensions (viewport 844px, header 76px, inner 316px -> natural 420px)
-    vi.spyOn(dialog, 'getBoundingClientRect').mockReturnValue({
-      top: 424,
-      height: 420,
-      left: 0,
-      right: 390,
-      bottom: 844,
-      width: 390,
-      x: 0,
-      y: 424,
-      toJSON: () => ({}),
+    // Mock realistic mobile dimensions (default: 420px at y=424, expanded: 844px at y=0)
+    vi.spyOn(dialog, 'getBoundingClientRect').mockImplementation(() => {
+      const isExpanded = dialog.getAttribute('data-sheet-snap') === 'expanded';
+      return {
+        top: isExpanded ? 0 : 424,
+        height: isExpanded ? 844 : 420,
+        left: 0,
+        right: 390,
+        bottom: 844,
+        width: 390,
+        x: 0,
+        y: isExpanded ? 0 : 424,
+        toJSON: () => ({}),
+      };
     });
     vi.spyOn(dragZone, 'getBoundingClientRect').mockReturnValue({
       top: 0,
@@ -348,16 +352,19 @@ describe('Interactive bottom sheet drag gestures', () => {
     sendPointer(window, 'pointermove', { pointerId: 12, clientY: 100 });
 
     expect(dialog.getAttribute('data-sheet-snap')).toBe('expanded');
+    expect(dialog.style.transition).toContain('transform 220ms');
     expect(dialog.style.transform).toBe('translate3d(0, 424px, 0)');
     expect(innerEl.style.transform).toBe('translate3d(0, -212px, 0)');
 
-    // Complete GPU transition -> atomically switches to default and clears transforms
+    // Complete GPU transition -> atomically switches to default and clears transition + transforms immediately
     const transitionEnd = new Event('transitionend', { bubbles: true });
     Object.defineProperty(transitionEnd, 'propertyName', { value: 'transform' });
     fireEvent(dialog, transitionEnd);
 
     expect(dialog.getAttribute('data-sheet-snap')).toBe('default');
+    expect(dialog.style.transition).toBe('');
     expect(dialog.style.transform).toBe('');
+    expect(innerEl.style.transition).toBe('');
     expect(innerEl.style.transform).toBe('');
   });
 });
