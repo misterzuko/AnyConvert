@@ -161,7 +161,6 @@ export default defineConfig({
               },
               expiration: {
                 maxEntries: 300,
-                maxAgeSeconds: 60 * 60 * 24 * 60,
               },
               cacheableResponse: {
                 statuses: [0, 200],
@@ -179,7 +178,6 @@ export default defineConfig({
               },
               expiration: {
                 maxEntries: 100,
-                maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
                 statuses: [0, 200],
@@ -197,7 +195,6 @@ export default defineConfig({
               },
               expiration: {
                 maxEntries: 150,
-                maxAgeSeconds: 60 * 60 * 24 * 90,
               },
               cacheableResponse: {
                 statuses: [0, 200],

@@ -266,6 +266,10 @@ async function runSwOfflinePrefetch(manifestUrl, buildId) {
 
   await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
+  if (failed === 0 && downloaded > 0) {
+    await pruneStaleSwCaches(assets, getCache);
+  }
+
   const summary = { total, cached, downloaded, failed, version };
   lastProgressSnapshot = null;
   await broadcastToClients({
@@ -273,6 +277,43 @@ async function runSwOfflinePrefetch(manifestUrl, buildId) {
     summary,
   });
   return summary;
+}
+
+async function pruneStaleSwCaches(assets, getCache) {
+  const validByBucket = new Map();
+  for (const cacheName of Object.values(OFFLINE_CACHE_NAMES)) {
+    validByBucket.set(cacheName, new Set());
+  }
+  for (const assetPath of assets) {
+    const cacheName = resolveSwCacheName(assetPath);
+    const pathname = new URL(assetPath, self.location.origin).pathname;
+    validByBucket.get(cacheName)?.add(pathname);
+  }
+
+  await Promise.all(
+    Array.from(validByBucket.entries()).map(async ([cacheName, validPaths]) => {
+      try {
+        const cache = await getCache(cacheName);
+        if (!cache || typeof cache.keys !== 'function') return;
+        const keys = await cache.keys();
+        await Promise.all(
+          keys.map((request) => {
+            try {
+              const reqPathname = new URL(request.url, self.location.origin).pathname;
+              if (!validPaths.has(reqPathname)) {
+                return cache.delete(request);
+              }
+            } catch {
+              // Ignore malformed URL entries.
+            }
+            return undefined;
+          }),
+        );
+      } catch {
+        // Non-fatal: keep existing cache intact on pruning error.
+      }
+    }),
+  );
 }
 
 self.addEventListener('message', (event) => {

@@ -90,6 +90,29 @@ export function getCurrentAppBuildId(): string | null {
   }
 }
 
+/**
+ * Requests OS-protected Persistent Storage (`navigator.storage.persist()`)
+ * for installed PWAs so Android/Chrome will not evict cached offline converters
+ * under routine storage pressure.
+ */
+export async function requestPersistentOfflineStorage(): Promise<boolean> {
+  if (typeof navigator === 'undefined' || !navigator.storage) {
+    return false;
+  }
+  try {
+    if (typeof navigator.storage.persisted === 'function') {
+      const alreadyPersisted = await navigator.storage.persisted();
+      if (alreadyPersisted) return true;
+    }
+    if (typeof navigator.storage.persist === 'function') {
+      return await navigator.storage.persist();
+    }
+  } catch {
+    // Ignore storage persistence errors in restricted browsing contexts.
+  }
+  return false;
+}
+
 function isValidAssetResponse(response: Response): boolean {
   if (!response.ok) return false;
   const contentType = (response.headers?.get('content-type') ?? '').toLowerCase();
@@ -439,7 +462,60 @@ async function runPagePrefetch(
 
   await Promise.all(Array.from({ length: workerCount }, () => worker()));
 
+  if (failed === 0 && downloaded > 0) {
+    await pruneStalePageCaches(assets, getCache);
+  }
+
   return { total, cached, downloaded, failed, version };
+}
+
+async function pruneStalePageCaches(
+  assets: string[],
+  getCache: (cacheName: string) => Promise<Cache>,
+): Promise<void> {
+  const origin =
+    typeof window !== 'undefined' && window.location?.origin
+      ? window.location.origin
+      : 'http://localhost';
+
+  const validByBucket = new Map<string, Set<string>>();
+  for (const cacheName of Object.values(OFFLINE_CACHE_NAMES)) {
+    validByBucket.set(cacheName, new Set());
+  }
+  for (const assetPath of assets) {
+    const cacheName = resolveCacheNameForAsset(assetPath);
+    try {
+      const pathname = new URL(assetPath, origin).pathname;
+      validByBucket.get(cacheName)?.add(pathname);
+    } catch {
+      validByBucket.get(cacheName)?.add(assetPath);
+    }
+  }
+
+  await Promise.all(
+    Array.from(validByBucket.entries()).map(async ([cacheName, validPaths]) => {
+      try {
+        const cache = await getCache(cacheName);
+        if (!cache || typeof cache.keys !== 'function') return;
+        const keys = await cache.keys();
+        await Promise.all(
+          keys.map((request) => {
+            try {
+              const reqPathname = new URL(request.url, origin).pathname;
+              if (!validPaths.has(reqPathname)) {
+                return cache.delete(request);
+              }
+            } catch {
+              // Ignore malformed URL entries.
+            }
+            return undefined;
+          }),
+        );
+      } catch {
+        // Non-fatal: keep existing cache intact on pruning error.
+      }
+    }),
+  );
 }
 
 async function runPrefetch(
@@ -455,6 +531,9 @@ async function runPrefetch(
   ) {
     return { total: 0, cached: 0, downloaded: 0, failed: 0 };
   }
+
+  // Ask OS/Chrome to protect installed PWA offline cache from automatic eviction.
+  void requestPersistentOfflineStorage();
 
   const buildId = getCurrentAppBuildId();
 

@@ -373,4 +373,91 @@ describe('offlineCache', () => {
       script.remove();
     }
   });
+
+  it('requests persistent storage and prunes obsolete hashed assets after a 100% successful update download', async () => {
+    const originalStorage = navigator.storage;
+    const persistMock = vi.fn(async () => true);
+    Object.defineProperty(navigator, 'storage', {
+      configurable: true,
+      value: {
+        persisted: vi.fn(async () => false),
+        persist: persistMock,
+      },
+    });
+
+    const deletedUrls: string[] = [];
+    const moduleEntries = new Map<string, Response>([
+      ['/assets/old-superseded-chunk.js', new Response('old-js')],
+      ['/assets/unchanged-chunk.js', new Response('still-used')],
+    ]);
+
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: {
+        open: vi.fn(async (cacheName: string) => {
+          const bucket =
+            cacheName === OFFLINE_CACHE_NAMES.modules
+              ? moduleEntries
+              : new Map<string, Response>();
+          return {
+            match: vi.fn(async (url: string) => bucket.get(url)),
+            put: vi.fn(async (url: string, res: Response) => {
+              bucket.set(url, res);
+            }),
+            keys: vi.fn(async () =>
+              Array.from(bucket.keys()).map(
+                (path) => new Request(`http://localhost${path}`),
+              ),
+            ),
+            delete: vi.fn(async (req: Request) => {
+              const pathname = new URL(req.url).pathname;
+              deletedUrls.push(pathname);
+              return bucket.delete(pathname);
+            }),
+          };
+        }),
+      },
+    });
+
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url === '/offline-manifest.json') {
+        return new Response(
+          JSON.stringify({
+            version: 'v-new-2',
+            assets: ['/assets/unchanged-chunk.js', '/assets/new-chunk-v2.js'],
+          }),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      }
+      return new Response('export default 2;', {
+        status: 200,
+        headers: { 'content-type': 'application/javascript' },
+      });
+    }) as unknown as typeof fetch;
+
+    try {
+      const summary = await prefetchAllOfflineAssets({ concurrency: 1 });
+      expect(summary).toEqual({
+        total: 2,
+        cached: 2,
+        downloaded: 1,
+        failed: 0,
+        version: 'v-new-2',
+      });
+      expect(persistMock).toHaveBeenCalledTimes(1);
+      expect(deletedUrls).toEqual(['/assets/old-superseded-chunk.js']);
+      expect(moduleEntries.has('/assets/unchanged-chunk.js')).toBe(true);
+      expect(moduleEntries.has('/assets/new-chunk-v2.js')).toBe(true);
+    } finally {
+      if (originalStorage === undefined) {
+        delete (navigator as unknown as { storage?: StorageManager }).storage;
+      } else {
+        Object.defineProperty(navigator, 'storage', {
+          configurable: true,
+          value: originalStorage,
+        });
+      }
+    }
+  });
 });
