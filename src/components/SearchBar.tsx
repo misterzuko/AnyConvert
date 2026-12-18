@@ -139,13 +139,13 @@ export function SearchBar({
             </button>
           </div>
 
-          <ul className="grid grid-cols-1 gap-1.5 sm:grid-cols-2 sm:gap-2">
+          <ul className="grid grid-cols-2 gap-1.5 sm:gap-2">
             {FREQUENT_SHORTCUTS.map((shortcut) => {
               const copy = t.frequentSearch.items[shortcut.id];
               return (
                 <li
                   key={shortcut.id}
-                  className={shortcut.isScanner ? 'sm:col-span-2' : undefined}
+                  className={shortcut.desktopOnly ? 'hidden sm:block' : undefined}
                 >
                   <button
                     type="button"
@@ -153,21 +153,21 @@ export function SearchBar({
                     onClick={(event) =>
                       handleShortcutClick(shortcut, event.currentTarget)
                     }
-                    className="clay-pill clay-focus flex min-h-[48px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left"
+                    className="clay-pill clay-focus flex min-h-[48px] w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left sm:gap-2.5"
                   >
                     {shortcut.isScanner ? (
                       <span
                         aria-hidden="true"
-                        className="clay-tile flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600"
+                        className="clay-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:h-9 sm:w-9"
                       >
-                        <ScanLine className="h-4.5 w-4.5" />
+                        <ScanLine className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
                       </span>
                     ) : (
                       <ExtensionIcon
                         format={shortcut.sourceFormats[0]}
                         size="sm"
                         decorative
-                        className="h-9 w-9 p-1.5"
+                        className="h-8 w-8 p-1.5 sm:h-9 sm:w-9"
                       />
                     )}
 

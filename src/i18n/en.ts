@@ -40,6 +40,21 @@ export const en: TranslationDictionary = {
       'pdf-to-jpg': {
         title: 'PDF to JPG',
       },
+      'pptx-to-pdf': {
+        title: 'PPTX to PDF',
+      },
+      'mp4-to-mp3': {
+        title: 'MP4 to MP3',
+      },
+      'png-to-jpg': {
+        title: 'PNG to JPG',
+      },
+      'webp-to-png': {
+        title: 'WEBP to PNG',
+      },
+      'rar-to-zip': {
+        title: 'RAR to ZIP',
+      },
     },
   },
   categories: {

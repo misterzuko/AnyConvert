@@ -74,7 +74,12 @@ export type FrequentShortcutId =
   | 'pdf-to-docs'
   | 'docx-to-pdf'
   | 'xlsx-to-pdf'
-  | 'pdf-to-jpg';
+  | 'pdf-to-jpg'
+  | 'pptx-to-pdf'
+  | 'mp4-to-mp3'
+  | 'png-to-jpg'
+  | 'webp-to-png'
+  | 'rar-to-zip';
 
 export interface FrequentShortcutCopy {
   title: string;

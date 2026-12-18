@@ -21,9 +21,11 @@ describe('Quick Search button frequently searched shortcuts', () => {
     expect(panel.className).toContain('z-[60]');
     expect(screen.getByRole('main').className.split(/\s+/)).not.toContain('z-10');
     expect(screen.getByText('Frequently Searched')).toBeTruthy();
-    expect(screen.getByTestId('frequent-shortcut-scanner-pdf').textContent).toBe(
-      'Scanner',
-    );
+    const scannerBtn = screen.getByTestId('frequent-shortcut-scanner-pdf');
+    expect(scannerBtn.textContent).toBe('Scanner');
+    expect(scannerBtn.closest('li')?.className ?? '').not.toContain('col-span-2');
+    expect(scannerBtn.closest('ul')?.className).toContain('grid-cols-2');
+
     expect(screen.getByTestId('frequent-shortcut-pdf-to-docs').textContent).toBe(
       'PDF to Word',
     );
@@ -35,6 +37,24 @@ describe('Quick Search button frequently searched shortcuts', () => {
     );
     expect(screen.getByTestId('frequent-shortcut-pdf-to-jpg').textContent).toBe(
       'PDF to JPG',
+    );
+    expect(screen.getByTestId('frequent-shortcut-pptx-to-pdf').textContent).toBe(
+      'PPTX to PDF',
+    );
+    expect(screen.getByTestId('frequent-shortcut-mp4-to-mp3').textContent).toBe(
+      'MP4 to MP3',
+    );
+    expect(
+      screen.getByTestId('frequent-shortcut-mp4-to-mp3').closest('li')?.className,
+    ).toContain('hidden sm:block');
+    expect(screen.getByTestId('frequent-shortcut-png-to-jpg').textContent).toBe(
+      'PNG to JPG',
+    );
+    expect(screen.getByTestId('frequent-shortcut-webp-to-png').textContent).toBe(
+      'WEBP to PNG',
+    );
+    expect(screen.getByTestId('frequent-shortcut-rar-to-zip').textContent).toBe(
+      'RAR to ZIP',
     );
     expect(screen.queryByText('Photo to PDF (Color)')).toBeNull();
 
