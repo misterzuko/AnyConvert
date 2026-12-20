@@ -10,6 +10,8 @@ import {
 import { useI18n } from '../i18n/useI18n';
 import type { OfflinePrefetchProgress } from '../pwa/offlineCache';
 
+import { formatVersionLabel } from '../pwa/releaseNotes';
+
 export interface PwaToastProps {
   showOfflineToast: boolean;
   onDismissOffline: () => void;
@@ -17,6 +19,9 @@ export interface PwaToastProps {
   isUpdating: boolean;
   onUpdateNow: () => void;
   onDismissUpdate: () => void;
+  onOpenUpdateModal?: () => void;
+  isUpdateModalOpen?: boolean;
+  updateVersion?: string | null;
   hasBottomOffset?: boolean;
   showInstallPrompt?: boolean;
   isIosInstallHint?: boolean;
@@ -48,6 +53,9 @@ export function PwaToast({
   isUpdating,
   onUpdateNow,
   onDismissUpdate,
+  onOpenUpdateModal,
+  isUpdateModalOpen = false,
+  updateVersion = null,
   hasBottomOffset = false,
   showInstallPrompt = false,
   isIosInstallHint = false,
@@ -62,6 +70,7 @@ export function PwaToast({
 }: PwaToastProps) {
   const { t } = useI18n();
 
+  const shouldShowUpdateToast = needRefresh && !isUpdateModalOpen;
   const shouldShowCachingToast =
     isCachingOffline &&
     !showInstallPrompt &&
@@ -75,7 +84,7 @@ export function PwaToast({
 
   if (
     !showOfflineToast &&
-    !needRefresh &&
+    !shouldShowUpdateToast &&
     !showInstallPrompt &&
     !shouldShowCachingToast &&
     !shouldShowOfflineReady
@@ -93,7 +102,7 @@ export function PwaToast({
     return cls;
   };
 
-  const updateBottomClass = needRefresh ? getBottomClass() : '';
+  const updateBottomClass = shouldShowUpdateToast ? getBottomClass() : '';
   const installBottomClass = showInstallPrompt ? getBottomClass() : '';
   const offlineBottomClass = showOfflineToast ? getBottomClass() : '';
   const cachingBottomClass = shouldShowCachingToast ? getBottomClass() : '';
@@ -107,9 +116,16 @@ export function PwaToast({
         ? t.pwa.installSubtitleReady
         : t.pwa.installSubtitle;
 
+  const updateSubtitle = updateVersion
+    ? t.pwa.updateAvailableVersionSubtitle.replace(
+        '{version}',
+        formatVersionLabel(updateVersion),
+      )
+    : t.pwa.updateAvailableSubtitle;
+
   return (
     <>
-      {needRefresh && (
+      {shouldShowUpdateToast && (
         <div
           role="status"
           aria-live="polite"
@@ -130,7 +146,7 @@ export function PwaToast({
                 {t.pwa.updateAvailableTitle}
               </p>
               <p className="text-xs font-medium text-slate-500">
-                {t.pwa.updateAvailableSubtitle}
+                {updateSubtitle}
               </p>
             </div>
           </div>
@@ -138,7 +154,7 @@ export function PwaToast({
           <div className="flex shrink-0 items-center gap-1.5">
             <button
               type="button"
-              onClick={onUpdateNow}
+              onClick={onOpenUpdateModal ?? onUpdateNow}
               disabled={isUpdating}
               className="clay-focus cursor-pointer rounded-xl bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-70"
             >

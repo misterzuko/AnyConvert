@@ -53,18 +53,36 @@ describe('PwaToast', () => {
     expect(onDismissOffline).toHaveBeenCalledTimes(1);
   });
 
-  it('renders update toast with Update Sekarang button and triggers onUpdateNow', () => {
+  it('renders update toast with version teaser and opens update modal instead of reloading immediately', () => {
     const onUpdateNow = vi.fn();
-    renderToast({ needRefresh: true, onUpdateNow }, 'id');
+    const onOpenUpdateModal = vi.fn();
+    renderToast(
+      {
+        needRefresh: true,
+        updateVersion: '0.2.0',
+        onUpdateNow,
+        onOpenUpdateModal,
+      },
+      'id',
+    );
 
     const updateToast = screen.getByTestId('pwa-update-toast');
     expect(updateToast.getAttribute('role')).toBe('status');
     expect(updateToast.getAttribute('aria-live')).toBe('polite');
     expect(screen.getByText('Update Tersedia')).toBeTruthy();
+    expect(
+      screen.getByText('Versi v0.2.0 tersedia — lihat apa yang baru.'),
+    ).toBeTruthy();
 
-    const updateBtn = screen.getByRole('button', { name: 'Update Sekarang' });
+    const updateBtn = screen.getByRole('button', { name: 'Update' });
     fireEvent.click(updateBtn);
-    expect(onUpdateNow).toHaveBeenCalledTimes(1);
+    expect(onOpenUpdateModal).toHaveBeenCalledTimes(1);
+    expect(onUpdateNow).not.toHaveBeenCalled();
+  });
+
+  it('hides update toast while UpdateModal is open', () => {
+    renderToast({ needRefresh: true, isUpdateModalOpen: true }, 'id');
+    expect(screen.queryByTestId('pwa-update-toast')).toBeNull();
   });
 
   it('disables update button and shows updating label when isUpdating is true', () => {

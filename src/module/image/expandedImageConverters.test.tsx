@@ -153,4 +153,95 @@ describe('expanded image converters', () => {
       expect(mod?.id).toBe(id);
     }
   });
+
+  it('uses heicTo type: bitmap fast path when createImageBitmap is available', async () => {
+    const mockClose = vi.fn();
+    const mockBitmap = {
+      width: 640,
+      height: 480,
+      close: mockClose,
+    } as unknown as ImageBitmap;
+
+    const heicToMock = vi.fn(async ({ type }: { type: string }) => {
+      if (type === 'bitmap') return mockBitmap;
+      throw new Error('Should not fall back to PNG');
+    });
+
+    vi.stubGlobal(
+      'createImageBitmap',
+      vi.fn().mockRejectedValue(new Error('No native HEIC')),
+    );
+    vi.doMock('heic-to', () => ({ heicTo: heicToMock }));
+
+    try {
+      const { decodeHeicSource } = await import('./shared/heicDecoder');
+      const file = new File([new Uint8Array([1, 2, 3])], 'photo.heic', {
+        type: 'image/heic',
+      });
+      const decoded = await decodeHeicSource(file);
+
+      expect(decoded.width).toBe(640);
+      expect(decoded.height).toBe(480);
+      expect(decoded.drawSource).toBe(mockBitmap);
+      expect(heicToMock).toHaveBeenCalledTimes(1);
+      expect(heicToMock).toHaveBeenCalledWith({
+        blob: file,
+        type: 'bitmap',
+      });
+
+      decoded.close();
+      expect(mockClose).toHaveBeenCalledTimes(1);
+    } finally {
+      vi.doUnmock('heic-to');
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('falls back to heicTo image/png when type: bitmap fails', async () => {
+    const pngBlob = new Blob([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], {
+      type: 'image/png',
+    });
+    const fallbackBitmap = {
+      width: 320,
+      height: 240,
+      close: vi.fn(),
+    } as unknown as ImageBitmap;
+
+    const heicToMock = vi.fn(async ({ type }: { type: string }) => {
+      if (type === 'bitmap') throw new Error('ImageBitmap unsupported');
+      if (type === 'image/png') return pngBlob;
+      throw new Error(`Unexpected type ${type}`);
+    });
+
+    const createImageBitmapMock = vi.fn(async (source: Blob) => {
+      if (source === pngBlob) return fallbackBitmap;
+      throw new Error('No native HEIC');
+    });
+
+    vi.stubGlobal('createImageBitmap', createImageBitmapMock);
+    vi.doMock('heic-to', () => ({ heicTo: heicToMock }));
+
+    try {
+      const { decodeHeicSource } = await import('./shared/heicDecoder');
+      const file = new File([new Uint8Array([1, 2, 3])], 'photo.heic', {
+        type: 'image/heic',
+      });
+      const decoded = await decodeHeicSource(file);
+
+      expect(decoded.width).toBe(320);
+      expect(decoded.height).toBe(240);
+      expect(heicToMock).toHaveBeenNthCalledWith(1, {
+        blob: file,
+        type: 'bitmap',
+      });
+      expect(heicToMock).toHaveBeenNthCalledWith(2, {
+        blob: file,
+        type: 'image/png',
+      });
+      decoded.close();
+    } finally {
+      vi.doUnmock('heic-to');
+      vi.unstubAllGlobals();
+    }
+  });
 });

@@ -15,6 +15,12 @@ import {
   type PrefetchOfflineAssetsOptions,
 } from './offlineCache';
 
+import {
+  fetchLatestReleaseNotes,
+  getCurrentAppVersion,
+  type ReleaseNotes,
+} from './releaseNotes';
+
 export type RegisterSwFn = (
   options?: RegisterSWOptions,
 ) => (reloadPage?: boolean) => Promise<void>;
@@ -22,6 +28,24 @@ export type RegisterSwFn = (
 export type PrefetchOfflineAssetsFn = (
   options?: PrefetchOfflineAssetsOptions,
 ) => Promise<OfflinePrefetchSummary>;
+
+export type FetchReleaseNotesFn = () => Promise<ReleaseNotes | null>;
+
+export type UpdateStage =
+  | 'idle'
+  | 'preparing'
+  | 'downloading'
+  | 'activating'
+  | 'reloading'
+  | 'error';
+
+export type UpdateErrorKind = 'offline' | 'generic' | null;
+
+export interface UpdateProgress {
+  percent: number;
+  completed?: number;
+  total?: number;
+}
 
 export const INSTALL_DISMISSED_SESSION_KEY = 'anyconvert.pwaInstallDismissed';
 export const FULL_OFFLINE_READY_STORAGE_KEY = 'anyconvert.fullOfflineReady';
@@ -32,6 +56,15 @@ export interface PwaStatus {
   dismissOffline: () => void;
   needRefresh: boolean;
   isUpdating: boolean;
+  isUpdateModalOpen: boolean;
+  openUpdateModal: () => void;
+  closeUpdateModal: () => void;
+  currentVersion: string;
+  releaseNotes: ReleaseNotes | null;
+  updateStage: UpdateStage;
+  updateProgress: UpdateProgress | null;
+  updateErrorKind: UpdateErrorKind;
+  startUpdate: () => Promise<void>;
   updateNow: () => Promise<void>;
   dismissUpdate: () => void;
   canInstall: boolean;
@@ -52,6 +85,10 @@ export interface UsePwaStatusOptions {
   registerSwFn?: RegisterSwFn;
   forceEnableSw?: boolean;
   prefetchOfflineAssetsFn?: PrefetchOfflineAssetsFn;
+  fetchReleaseNotesFn?: FetchReleaseNotesFn;
+  reloadFn?: () => void;
+  controllerChangeTimeoutMs?: number;
+  reloadDelayMs?: number;
 }
 
 function getInitialOfflineState(): boolean {
@@ -99,22 +136,64 @@ function writeFullOfflineReady(version?: string): void {
   }
 }
 
+const DEFAULT_CONTROLLER_CHANGE_TIMEOUT_MS = 2500;
+const DEFAULT_RELOAD_DELAY_MS = 350;
+
+function waitForControllerChange(timeoutMs: number): Promise<void> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.serviceWorker ||
+    typeof navigator.serviceWorker.addEventListener !== 'function'
+  ) {
+    return Promise.resolve();
+  }
+
+  return new Promise<void>((resolve) => {
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(timer);
+      navigator.serviceWorker.removeEventListener('controllerchange', done);
+      resolve();
+    };
+    const timer = window.setTimeout(done, timeoutMs);
+    navigator.serviceWorker.addEventListener('controllerchange', done);
+  });
+}
+
+function defaultReloadPage(): void {
+  if (typeof window !== 'undefined' && typeof window.location?.reload === 'function') {
+    window.location.reload();
+  }
+}
+
 /**
  * Tracks browser online/offline status, PWA installability, adaptive offline
  * precaching (App Shell only in browser; full asset bundle once installed),
- * and Service Worker update availability.
+ * and Service Worker update availability with a What's New layer and progress.
  */
 export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   const {
     registerSwFn = registerSW,
     forceEnableSw = false,
     prefetchOfflineAssetsFn = prefetchAllOfflineAssets,
+    fetchReleaseNotesFn = fetchLatestReleaseNotes,
+    reloadFn = defaultReloadPage,
+    controllerChangeTimeoutMs = DEFAULT_CONTROLLER_CHANGE_TIMEOUT_MS,
+    reloadDelayMs = DEFAULT_RELOAD_DELAY_MS,
   } = options;
 
   const [isOffline, setIsOffline] = useState<boolean>(getInitialOfflineState);
   const [offlineDismissed, setOfflineDismissed] = useState(false);
   const [needRefresh, setNeedRefresh] = useState(false);
   const [isUpdating, setIsUpdating] = useState(false);
+  const [isUpdateModalOpen, setIsUpdateModalOpen] = useState(false);
+  const [currentVersion] = useState<string>(getCurrentAppVersion);
+  const [releaseNotes, setReleaseNotes] = useState<ReleaseNotes | null>(null);
+  const [updateStage, setUpdateStage] = useState<UpdateStage>('idle');
+  const [updateProgress, setUpdateProgress] = useState<UpdateProgress | null>(null);
+  const [updateErrorKind, setUpdateErrorKind] = useState<UpdateErrorKind>(null);
 
   const [hasNativePrompt, setHasNativePrompt] = useState<boolean>(
     () => getInstallPromptEvent() !== null,
@@ -146,13 +225,33 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
   const isWarmingRef = useRef(false);
   const warmedFullOfflineRef = useRef(false);
   const attemptedOnlineCycleRef = useRef(false);
+  const hasReloadedRef = useRef(false);
+  const isFetchingNotesRef = useRef(false);
+  const reloadTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     mountedRef.current = true;
     return () => {
       mountedRef.current = false;
+      if (reloadTimerRef.current !== null) {
+        window.clearTimeout(reloadTimerRef.current);
+        reloadTimerRef.current = null;
+      }
     };
   }, []);
+
+  const loadReleaseNotes = useCallback(async () => {
+    if (isFetchingNotesRef.current) return;
+    isFetchingNotesRef.current = true;
+    try {
+      const notes = await fetchReleaseNotesFn();
+      if (mountedRef.current && notes) {
+        setReleaseNotes(notes);
+      }
+    } finally {
+      isFetchingNotesRef.current = false;
+    }
+  }, [fetchReleaseNotesFn]);
 
   const triggerFullOfflineWarmup = useCallback(async () => {
     if (
@@ -259,6 +358,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
       immediate: true,
       onNeedRefresh() {
         setNeedRefresh(true);
+        void loadReleaseNotes();
       },
       onOfflineReady() {
         setIsSwInstalling(false);
@@ -308,7 +408,7 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
         );
       }
     };
-  }, [forceEnableSw, registerSwFn]);
+  }, [forceEnableSw, loadReleaseNotes, registerSwFn]);
 
   useEffect(() => {
     if (!showOfflineReadyToast) return;
@@ -324,7 +424,27 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
 
   const dismissUpdate = useCallback(() => {
     setNeedRefresh(false);
+    setIsUpdateModalOpen(false);
   }, []);
+
+  const openUpdateModal = useCallback(() => {
+    setIsUpdateModalOpen(true);
+    if (!releaseNotes) {
+      void loadReleaseNotes();
+    }
+  }, [loadReleaseNotes, releaseNotes]);
+
+  const closeUpdateModal = useCallback(() => {
+    if (
+      updateStage === 'preparing' ||
+      updateStage === 'downloading' ||
+      updateStage === 'activating' ||
+      updateStage === 'reloading'
+    ) {
+      return;
+    }
+    setIsUpdateModalOpen(false);
+  }, [updateStage]);
 
   const dismissOfflineReady = useCallback(() => {
     setShowOfflineReadyToast(false);
@@ -357,15 +477,89 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     }
   }, [isInstalling, triggerFullOfflineWarmup]);
 
-  const updateNow = useCallback(async () => {
+  const startUpdate = useCallback(async () => {
     if (!updateSwRef.current || isUpdating) return;
-    setIsUpdating(true);
-    try {
-      await updateSwRef.current(true);
-    } catch {
-      setIsUpdating(false);
+
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      setUpdateErrorKind('offline');
+      setUpdateStage('error');
+      setUpdateProgress(null);
+      return;
     }
-  }, [isUpdating]);
+
+    setIsUpdating(true);
+    setIsUpdateModalOpen(true);
+    setUpdateErrorKind(null);
+    setUpdateStage('preparing');
+    setUpdateProgress({ percent: 10 });
+
+    try {
+      // Only installed PWAs download the full offline bundle before reloading.
+      // Casual browser visitors stay on lightweight App-Shell-First caching.
+      if (installed) {
+        setUpdateStage('downloading');
+        try {
+          await prefetchOfflineAssetsFn({
+            onProgress(progress) {
+              if (!mountedRef.current) return;
+              const ratio =
+                progress.total > 0
+                  ? Math.min(1, progress.completed / progress.total)
+                  : 0;
+              const percent = Math.round(10 + ratio * 70);
+              setUpdateProgress({
+                percent,
+                completed: progress.completed,
+                total: progress.total,
+              });
+            },
+          });
+        } catch {
+          // Non-fatal: still proceed to activate the new Service Worker.
+        }
+      }
+
+      if (!mountedRef.current) return;
+      setUpdateStage('activating');
+      setUpdateProgress({ percent: 88 });
+
+      const controllerPromise = waitForControllerChange(controllerChangeTimeoutMs);
+      await updateSwRef.current(false);
+      await controllerPromise;
+
+      if (!mountedRef.current) return;
+      setUpdateStage('reloading');
+      setUpdateProgress({ percent: 100 });
+
+      if (!hasReloadedRef.current) {
+        hasReloadedRef.current = true;
+        if (reloadDelayMs <= 0) {
+          reloadFn();
+        } else {
+          reloadTimerRef.current = window.setTimeout(() => {
+            reloadTimerRef.current = null;
+            reloadFn();
+          }, reloadDelayMs);
+        }
+      }
+    } catch {
+      if (mountedRef.current) {
+        setIsUpdating(false);
+        setUpdateErrorKind('generic');
+        setUpdateStage('error');
+        setUpdateProgress(null);
+      }
+    }
+  }, [
+    controllerChangeTimeoutMs,
+    installed,
+    isUpdating,
+    prefetchOfflineAssetsFn,
+    reloadDelayMs,
+    reloadFn,
+  ]);
+
+  const updateNow = startUpdate;
 
   const canTriggerNativeInstall = !installed && hasNativePrompt;
   const canInstall = !installed && (hasNativePrompt || isIosInstallHint);
@@ -378,6 +572,15 @@ export function usePwaStatus(options: UsePwaStatusOptions = {}): PwaStatus {
     dismissOffline,
     needRefresh,
     isUpdating,
+    isUpdateModalOpen,
+    openUpdateModal,
+    closeUpdateModal,
+    currentVersion,
+    releaseNotes,
+    updateStage,
+    updateProgress,
+    updateErrorKind,
+    startUpdate,
     updateNow,
     dismissUpdate,
     canInstall,

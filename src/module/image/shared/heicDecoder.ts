@@ -88,16 +88,60 @@ export async function decodeHeicSource(
   throwIfAborted(signal);
 
   // Fallback path: lazy-load WASM decoder only when needed
-  let decodedBlob: Blob;
   try {
     const { heicTo } = await import('heic-to');
     throwIfAborted(signal);
-    decodedBlob = await heicTo({
+
+    // Fast path: decode directly to ImageBitmap, skipping intermediate PNG encode/decode
+    if (typeof createImageBitmap === 'function') {
+      try {
+        const bitmap = await heicTo({
+          blob: file,
+          type: 'bitmap',
+        });
+        if (signal?.aborted) {
+          bitmap.close();
+          throwIfAborted(signal);
+        }
+        if (bitmap.width <= 0 || bitmap.height <= 0) {
+          bitmap.close();
+          throw new ConverterError('EMPTY_FILE', 'Image has zero dimensions');
+        }
+        let bitmapToClose: ImageBitmap | null = bitmap;
+        return {
+          width: bitmap.width,
+          height: bitmap.height,
+          drawSource: bitmap,
+          close: () => {
+            bitmapToClose?.close();
+            bitmapToClose = null;
+          },
+        };
+      } catch (bitmapErr) {
+        if (
+          signal?.aborted ||
+          (bitmapErr instanceof ConverterError &&
+            (bitmapErr.code === 'CANCELLED' || bitmapErr.code === 'EMPTY_FILE'))
+        ) {
+          throw bitmapErr;
+        }
+        // Older WebViews / memory-constrained devices may fail createImageBitmap(ImageData);
+        // fall through to the PNG blob path below.
+      }
+    }
+
+    const decodedBlob = await heicTo({
       blob: file,
       type: 'image/png',
     });
+    throwIfAborted(signal);
+    return await decodeNativeBlob(decodedBlob, signal);
   } catch (err) {
-    if (signal?.aborted || (err instanceof ConverterError && err.code === 'CANCELLED')) {
+    if (
+      signal?.aborted ||
+      (err instanceof ConverterError &&
+        (err.code === 'CANCELLED' || err.code === 'EMPTY_FILE'))
+    ) {
       throw err;
     }
     throw new ConverterError(
@@ -107,7 +151,4 @@ export async function decodeHeicSource(
         : 'Failed to decode HEIC image',
     );
   }
-
-  throwIfAborted(signal);
-  return decodeNativeBlob(decodedBlob, signal);
 }

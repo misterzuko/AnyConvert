@@ -1,5 +1,11 @@
 import { createHash } from 'node:crypto';
-import { existsSync, readdirSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import path from 'node:path';
 import type { Plugin } from 'vite';
 import { defineConfig } from 'vitest/config';
@@ -78,11 +84,41 @@ function offlineManifestPlugin(): Plugin {
         `${JSON.stringify({ version, assets }, null, 2)}\n`,
         'utf-8',
       );
+
+      const releaseNotesSrc = path.resolve(
+        path.dirname(outDir),
+        'src/data/releaseNotes.json',
+      );
+      if (existsSync(releaseNotesSrc)) {
+        const rawNotes = readFileSync(releaseNotesSrc, 'utf-8');
+        writeFileSync(
+          path.join(outDir, 'release-notes.json'),
+          rawNotes.endsWith('\n') ? rawNotes : `${rawNotes}\n`,
+          'utf-8',
+        );
+      }
     },
   };
 }
 
+function readPackageVersion(): string {
+  try {
+    const pkgRaw = readFileSync(path.resolve('package.json'), 'utf-8');
+    const pkg = JSON.parse(pkgRaw) as { version?: unknown };
+    return typeof pkg.version === 'string' && pkg.version.trim().length > 0
+      ? pkg.version.trim()
+      : '0.0.0';
+  } catch {
+    return '0.0.0';
+  }
+}
+
+const APP_VERSION = readPackageVersion();
+
 export default defineConfig({
+  define: {
+    __APP_VERSION__: JSON.stringify(APP_VERSION),
+  },
   plugins: [
     preact(),
     tailwindcss(),
@@ -151,6 +187,7 @@ export default defineConfig({
         navigateFallbackDenylist: [
           /^\/_vercel\//,
           /^\/offline-manifest\.json$/,
+          /^\/release-notes\.json$/,
           /^\/robots\.txt$/,
           /^\/sitemap\.xml$/,
         ],

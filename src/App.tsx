@@ -11,6 +11,7 @@ import { PwaToast } from './components/PwaToast';
 import { SearchBar } from './components/SearchBar';
 import { SnowOverlay } from './components/SnowOverlay';
 import { ToolPreviewModal } from './components/ToolPreviewModal';
+import { UpdateModal } from './components/UpdateModal';
 import {
   ALL_SOURCE_FILE_TYPES,
   CONVERTERS,
@@ -176,7 +177,11 @@ function LandingWorkspace() {
   return (
     <div id="top" className="light-clay-backdrop relative flex min-h-screen flex-col">
       {isChristmasTheme && (
-        <SnowOverlay paused={Boolean(selectedTool || lookMoreState.isOpen)} />
+        <SnowOverlay
+          paused={Boolean(
+            selectedTool || lookMoreState.isOpen || pwaStatus.isUpdateModalOpen,
+          )}
+        />
       )}
 
       <Navbar
@@ -263,7 +268,10 @@ function LandingWorkspace() {
         onDismissOffline={pwaStatus.dismissOffline}
         needRefresh={pwaStatus.needRefresh}
         isUpdating={pwaStatus.isUpdating}
-        onUpdateNow={() => void pwaStatus.updateNow()}
+        onUpdateNow={() => void pwaStatus.startUpdate()}
+        onOpenUpdateModal={pwaStatus.openUpdateModal}
+        isUpdateModalOpen={pwaStatus.isUpdateModalOpen}
+        updateVersion={pwaStatus.releaseNotes?.version ?? null}
         onDismissUpdate={pwaStatus.dismissUpdate}
         hasBottomOffset={Boolean(toastState?.item)}
         showInstallPrompt={pwaStatus.showInstallPrompt}
@@ -276,6 +284,17 @@ function LandingWorkspace() {
         onDismissInstall={pwaStatus.dismissInstall}
         showOfflineReadyToast={pwaStatus.showOfflineReadyToast}
         onDismissOfflineReady={pwaStatus.dismissOfflineReady}
+      />
+
+      <UpdateModal
+        isOpen={pwaStatus.isUpdateModalOpen}
+        currentVersion={pwaStatus.currentVersion}
+        releaseNotes={pwaStatus.releaseNotes}
+        updateStage={pwaStatus.updateStage}
+        updateProgress={pwaStatus.updateProgress}
+        updateErrorKind={pwaStatus.updateErrorKind}
+        onStartUpdate={() => void pwaStatus.startUpdate()}
+        onClose={pwaStatus.closeUpdateModal}
       />
 
       <LookMoreModal

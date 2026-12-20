@@ -26,7 +26,7 @@ This project is in **active development**, and all converters listed below are r
 | Category | Available Converters |
 | :--- | :--- |
 | **Documents & Text** | `PDF -> JPG / PNG / DOCS / MD`, `DOCX -> PDF / MD`, `XLSX -> CSV / PDF`, `PPTX -> PDF / JPG / PNG`, `MD <-> TXT`, `TXT -> PDF / DOCS`, `CSV -> XLSX / PDF` |
-| **Images & Vector** | `JPG <-> PNG <-> WEBP`, `JPG / PNG <-> AVIF`, `JPG / PNG / AVIF -> PDF`, `AVIF -> WEBP`, `SVG -> PNG / JPG / WEBP` |
+| **Images & Vector** | `JPG <-> PNG <-> WEBP <-> AVIF`, `JPG / PNG / WEBP / AVIF / BMP / TIFF / HEIC -> PDF`, `BMP / TIFF / HEIC -> PNG / JPG / WEBP`, `JPG / PNG / WEBP / SVG -> ICO`, `SVG -> PNG / JPG / WEBP / AVIF / PDF` |
 | **Audio & Video** | `MP3 -> MP4 / WAV`, `MP4 -> MP3 / WEBP`, `WAV -> MP3` |
 | **Archives** | `ZIP <-> TAR`, `ZIP <-> RAR`, `TAR <-> RAR` |
 
@@ -52,6 +52,8 @@ AnyConvert runs entirely in the browser thanks to these open-source projects:
 | **[jszip](https://github.com/Stuk/jszip)** | Client-side `.zip` archive creation and extraction |
 | **[mp4-muxer](https://github.com/Vanilagy/mp4-muxer)** | Browser-based `.mp4` container muxing with WebCodecs |
 | **[@breezystack/lamejs](https://github.com/shijinyu/lamejs)** | JavaScript-based MP3 audio encoding |
+| **[utif2](https://github.com/photopea/UTIF.js)** | Lightweight pure-JS TIFF decoding in the browser |
+| **[heic-to](https://github.com/hoppergee/heic-to)** | Lazy-loaded client-side HEIC/HEIF WASM decoding |
 | **[lucide-preact](https://lucide.dev)** | Clean, lightweight inline vector UI icons |
 | **[sharp](https://sharp.pixelplumbing.com)** *(dev)* | Build-time image asset optimization to WebP and AVIF |
 

@@ -1,0 +1,16 @@
+{
+  "version": "0.1.0",
+  "releaseDate": "2026-12-20",
+  "highlights": {
+    "en": [
+      "Added a What's New update dialog showing version details before updating.",
+      "Added live update progress with automatic refresh once the update finishes.",
+      "Improved offline PWA reliability and smoother mobile bottom sheet transitions."
+    ],
+    "id": [
+      "Menambahkan layer Apa yang Baru dengan info versi sebelum melakukan update.",
+      "Menambahkan progress update langsung dengan refresh otomatis setelah selesai.",
+      "Meningkatkan keandalan PWA offline dan transisi bottom sheet mobile yang lebih halus."
+    ]
+  }
+}

@@ -68,9 +68,18 @@ describe('usePwaStatus', () => {
     expect(result.current.showOfflineToast).toBe(true);
   });
 
-  it('sets needRefresh when onNeedRefresh fires and calls updateSW(true) on updateNow', async () => {
+  it('fetches release notes on onNeedRefresh, opens modal, runs staged update, and reloads once', async () => {
     let capturedOptions: RegisterSWOptions | undefined;
     const updateSwMock = vi.fn(async () => {});
+    const reloadMock = vi.fn();
+    const fetchNotesMock = vi.fn(async () => ({
+      version: '0.2.0',
+      releaseDate: '2026-12-20',
+      highlights: {
+        en: ['New update modal'],
+        id: ['Layer update baru'],
+      },
+    }));
 
     const registerSwMock = vi.fn((options?: RegisterSWOptions) => {
       capturedOptions = options;
@@ -81,23 +90,76 @@ describe('usePwaStatus', () => {
       usePwaStatus({
         registerSwFn: registerSwMock,
         forceEnableSw: true,
+        fetchReleaseNotesFn: fetchNotesMock,
+        reloadFn: reloadMock,
+        controllerChangeTimeoutMs: 0,
+        reloadDelayMs: 0,
       }),
     );
 
     expect(registerSwMock).toHaveBeenCalledTimes(1);
     expect(result.current.needRefresh).toBe(false);
 
-    act(() => {
+    await act(async () => {
       capturedOptions?.onNeedRefresh?.();
+      await Promise.resolve();
     });
 
     expect(result.current.needRefresh).toBe(true);
+    expect(fetchNotesMock).toHaveBeenCalledTimes(1);
+    expect(result.current.releaseNotes?.version).toBe('0.2.0');
+    expect(result.current.isUpdateModalOpen).toBe(false);
+    expect(result.current.updateStage).toBe('idle');
+    expect(reloadMock).not.toHaveBeenCalled();
 
-    await act(async () => {
-      await result.current.updateNow();
+    act(() => {
+      result.current.openUpdateModal();
     });
 
-    expect(updateSwMock).toHaveBeenCalledWith(true);
+    expect(result.current.isUpdateModalOpen).toBe(true);
+    expect(reloadMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      await result.current.startUpdate();
+    });
+
+    expect(updateSwMock).toHaveBeenCalledWith(false);
+    expect(result.current.updateStage).toBe('reloading');
+    expect(result.current.updateProgress?.percent).toBe(100);
+    expect(reloadMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('sets offline error stage instead of reloading when startUpdate runs while offline', async () => {
+    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
+    let capturedOptions: RegisterSWOptions | undefined;
+    const updateSwMock = vi.fn(async () => {});
+    const reloadMock = vi.fn();
+
+    const { result } = renderHook(() =>
+      usePwaStatus({
+        registerSwFn: (options) => {
+          capturedOptions = options;
+          return updateSwMock;
+        },
+        forceEnableSw: true,
+        fetchReleaseNotesFn: async () => null,
+        reloadFn: reloadMock,
+      }),
+    );
+
+    act(() => {
+      capturedOptions?.onNeedRefresh?.();
+      result.current.openUpdateModal();
+    });
+
+    await act(async () => {
+      await result.current.startUpdate();
+    });
+
+    expect(result.current.updateStage).toBe('error');
+    expect(result.current.updateErrorKind).toBe('offline');
+    expect(updateSwMock).not.toHaveBeenCalled();
+    expect(reloadMock).not.toHaveBeenCalled();
   });
 
   it('captures beforeinstallprompt immediately and triggers native prompt on installApp', async () => {
