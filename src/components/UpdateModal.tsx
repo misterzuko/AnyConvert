@@ -143,20 +143,8 @@ export function UpdateModal({
   const formattedTarget = releaseNotes?.version
     ? formatVersionLabel(releaseNotes.version)
     : '';
-  const hasVersionTransition =
-    Boolean(formattedTarget) &&
-    Boolean(formattedCurrent) &&
-    formattedTarget !== formattedCurrent;
 
-  const versionBadgeText = hasVersionTransition
-    ? t.pwa.updateModalVersionTransition
-        .replace('{from}', formattedCurrent)
-        .replace('{to}', formattedTarget)
-    : formattedTarget
-      ? t.pwa.updateModalVersionLabel.replace('{version}', formattedTarget)
-      : formattedCurrent
-        ? t.pwa.updateModalVersionLabel.replace('{version}', formattedCurrent)
-        : '';
+  const versionBadgeText = formattedTarget || formattedCurrent;
 
   const localizedHighlights =
     releaseNotes?.highlights?.[locale] &&

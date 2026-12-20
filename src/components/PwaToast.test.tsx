@@ -71,7 +71,7 @@ describe('PwaToast', () => {
     expect(updateToast.getAttribute('aria-live')).toBe('polite');
     expect(screen.getByText('Update Tersedia')).toBeTruthy();
     expect(
-      screen.getByText('Versi v0.2.0 tersedia — lihat apa yang baru.'),
+      screen.getByText('Versi v0.2.0 tersedia. Lihat apa yang baru.'),
     ).toBeTruthy();
 
     const updateBtn = screen.getByRole('button', { name: 'Update' });

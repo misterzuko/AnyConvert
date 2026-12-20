@@ -43,13 +43,11 @@ describe('UpdateModal', () => {
     expect(screen.queryByTestId('update-modal')).toBeNull();
   });
 
-  it('shows version transition and localized What’s New highlights without progress bar before clicking update', () => {
+  it('shows target version directly and localized What’s New highlights without progress bar before clicking update', () => {
     const onStartUpdate = vi.fn();
     renderUpdateModal({ onStartUpdate }, 'id');
 
-    expect(screen.getByTestId('update-modal-version').textContent).toBe(
-      'v0.1.0 → v0.2.0',
-    );
+    expect(screen.getByTestId('update-modal-version').textContent).toBe('v0.2.0');
     expect(screen.getByText('Apa yang Baru?')).toBeTruthy();
     expect(screen.getByText('Menambahkan layer Apa yang Baru')).toBeTruthy();
     expect(screen.getByText('Menambahkan progress bar update')).toBeTruthy();
@@ -60,11 +58,9 @@ describe('UpdateModal', () => {
   });
 
   it('displays English highlights and fallback message when releaseNotes is null', () => {
-    renderUpdateModal({ releaseNotes: null }, 'en');
+    renderUpdateModal({ releaseNotes: null, currentVersion: '1.0.0' }, 'en');
     expect(screen.getByText("What's New")).toBeTruthy();
-    expect(screen.getByTestId('update-modal-version').textContent).toBe(
-      'Version v0.1.0',
-    );
+    expect(screen.getByTestId('update-modal-version').textContent).toBe('v1.0.0');
     expect(screen.getByTestId('update-modal-fallback-note')).toBeTruthy();
   });
 

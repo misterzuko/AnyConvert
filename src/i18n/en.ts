@@ -255,7 +255,7 @@ export const en: TranslationDictionary = {
     offlineSubtitle: 'Conversions continue running locally in your browser.',
     updateAvailableTitle: 'Update Available',
     updateAvailableSubtitle: "See what's new before updating.",
-    updateAvailableVersionSubtitle: "Version {version} is ready — see what's new.",
+    updateAvailableVersionSubtitle: "Version {version} is ready. See what's new.",
     updateNowButton: 'Update',
     updatingButton: 'Updating...',
     updateLaterButton: 'Later',

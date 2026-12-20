@@ -124,6 +124,13 @@ To keep AnyConvert aligned with its core goals, please follow these basic rules:
 - **100% Client-Side & Privacy-First**: All file processing must happen locally in the browser. Do not add file uploads, telemetry/analytics, or external runtime requests (e.g., external fonts, CDN icons, or third-party scripts).
 - **Bilingual Support**: Any new "User Interface" text must be added to some dictionaries, including the new dictionaries (`src/i18n/en.ts` and `src/i18n/id.ts`).
 - **Modular Structure**: New converters should follow the existing registry and module pattern (`src/data/converters.ts` and `src/module/`).
+- **Final Change Check & Update Summary**:
+  - For **every change** made to this application, you **must ask** whether the change is a **final change** (ready to release / ship to users).
+  - If **yes**, automatically generate a **short, direct, no-fluff list of what was updated**, written in both English and Indonesian:
+    - Update `highlights.en` and `highlights.id` (plus `version` and `releaseDate`) in `src/data/releaseNotes.json`.
+    - Keep `version` in `package.json` aligned when releasing a new version.
+    - Match the number of items to the actual scope of the change: **1 main change = 1 item**. Never pad with generic filler.
+    - Each item must state the core context directly (e.g., `"Fixed PDF export bug"` / `"Perbaikan bug ekspor PDF"`).
 
 ---
 

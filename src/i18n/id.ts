@@ -256,7 +256,7 @@ export const id: TranslationDictionary = {
     offlineSubtitle: 'Konversi tetap berjalan lokal di browser Anda.',
     updateAvailableTitle: 'Update Tersedia',
     updateAvailableSubtitle: 'Lihat apa yang baru sebelum update.',
-    updateAvailableVersionSubtitle: 'Versi {version} tersedia — lihat apa yang baru.',
+    updateAvailableVersionSubtitle: 'Versi {version} tersedia. Lihat apa yang baru.',
     updateNowButton: 'Update',
     updatingButton: 'Memperbarui...',
     updateLaterButton: 'Nanti',
