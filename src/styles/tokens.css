@@ -118,6 +118,22 @@
   --ext-tar-bg: rgba(217, 119, 6, 0.1);
   --ext-tar-border: rgba(217, 119, 6, 0.24);
 
+  --ext-bmp-fg: #4338ca;
+  --ext-bmp-bg: rgba(67, 56, 202, 0.1);
+  --ext-bmp-border: rgba(67, 56, 202, 0.22);
+
+  --ext-heic-fg: #be185d;
+  --ext-heic-bg: rgba(190, 24, 93, 0.1);
+  --ext-heic-border: rgba(190, 24, 93, 0.22);
+
+  --ext-ico-fg: #0369a1;
+  --ext-ico-bg: rgba(3, 105, 161, 0.1);
+  --ext-ico-border: rgba(3, 105, 161, 0.22);
+
+  --ext-tiff-fg: #4d7c0f;
+  --ext-tiff-bg: rgba(77, 124, 15, 0.1);
+  --ext-tiff-border: rgba(77, 124, 15, 0.22);
+
   /* --- Typography Stack (Self-contained, zero CDN) --- */
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,

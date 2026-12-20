@@ -9,6 +9,10 @@ export type SourceCategory =
   | 'png'
   | 'webp'
   | 'avif'
+  | 'bmp'
+  | 'tiff'
+  | 'heic'
+  | 'ico'
   | 'md'
   | 'txt'
   | 'csv'
@@ -38,16 +42,33 @@ export type ConverterToolId =
   | 'jpg-to-png'
   | 'jpg-to-webp'
   | 'jpg-to-avif'
+  | 'jpg-to-ico'
   | 'png-to-pdf'
   | 'png-to-jpg'
   | 'png-to-webp'
   | 'png-to-avif'
+  | 'png-to-ico'
+  | 'webp-to-pdf'
   | 'webp-to-png'
   | 'webp-to-jpg'
+  | 'webp-to-avif'
+  | 'webp-to-ico'
   | 'avif-to-pdf'
   | 'avif-to-jpg'
   | 'avif-to-png'
   | 'avif-to-webp'
+  | 'bmp-to-png'
+  | 'bmp-to-jpg'
+  | 'bmp-to-webp'
+  | 'bmp-to-pdf'
+  | 'tiff-to-png'
+  | 'tiff-to-jpg'
+  | 'tiff-to-webp'
+  | 'tiff-to-pdf'
+  | 'heic-to-jpg'
+  | 'heic-to-png'
+  | 'heic-to-webp'
+  | 'heic-to-pdf'
   | 'md-to-txt'
   | 'txt-to-md'
   | 'txt-to-pdf'
@@ -57,6 +78,9 @@ export type ConverterToolId =
   | 'svg-to-png'
   | 'svg-to-jpg'
   | 'svg-to-webp'
+  | 'svg-to-avif'
+  | 'svg-to-pdf'
+  | 'svg-to-ico'
   | 'mp3-to-mp4'
   | 'mp3-to-wav'
   | 'mp4-to-mp3'
@@ -181,6 +205,8 @@ export interface TranslationDictionary {
     imageQualityLabel: string;
     backgroundColorLabel: string;
     transparentBgLabel: string;
+    icoSizesLabel: string;
+    icoSizesHint: string;
     pageBreaksLabel: string;
     pageDividersLabel: string;
     pageSizeLabel: string;

@@ -10,7 +10,7 @@ import {
 } from './converters';
 
 describe('converters registry & Look More category checklist logic', () => {
-  it('defines 4 default displayed file types and 18 total source extensions with optimized logo assets', () => {
+  it('defines 4 default displayed file types and 21 total source extensions with optimized logo assets', () => {
     expect(SOURCE_FILE_TYPES).toEqual(['pdf', 'docx', 'jpg', 'png']);
     expect(ALL_SOURCE_FILE_TYPES).toEqual([
       'pdf',
@@ -21,6 +21,9 @@ describe('converters registry & Look More category checklist logic', () => {
       'png',
       'webp',
       'avif',
+      'bmp',
+      'tiff',
+      'heic',
       'md',
       'txt',
       'csv',
@@ -40,6 +43,11 @@ describe('converters registry & Look More category checklist logic', () => {
       expect(EXTENSION_ASSETS[fmt].avifSrc).toMatch(/\.avif$/);
       expect(CONVERTERS.some((c) => c.category === fmt)).toBe(true);
     }
+
+    // Target-only ICO format also uses optimized WebP/AVIF assets
+    expect(EXTENSION_ASSETS.ico.imageComingSoon).toBeUndefined();
+    expect(EXTENSION_ASSETS.ico.src).toMatch(/\.webp$/);
+    expect(EXTENSION_ASSETS.ico.avifSrc).toMatch(/\.avif$/);
 
     for (const converter of CONVERTERS) {
       if (converter.status === 'available') {

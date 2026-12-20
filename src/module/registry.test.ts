@@ -13,9 +13,9 @@ describe('lazy converter module registry', () => {
     clearConverterModuleCache();
   });
 
-  it('registers all 45 converter tools without eagerly populating the module cache', () => {
+  it('registers all 65 converter tools without eagerly populating the module cache', () => {
     const ids = getRegisteredConverterIds();
-    expect(ids).toHaveLength(45);
+    expect(ids).toHaveLength(65);
     for (const id of ids) {
       expect(hasConverterModule(id)).toBe(true);
       expect(getCachedConverterModule(id)).toBeNull();

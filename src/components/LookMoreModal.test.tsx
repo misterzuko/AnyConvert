@@ -23,9 +23,9 @@ describe('Look More extension checklist & replacement', () => {
     );
 
     const checkboxes = within(dialog).getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(18);
+    expect(checkboxes).toHaveLength(21);
 
-    // Initial 4 checked, remaining 14 unchecked
+    // Initial 4 checked, remaining 17 unchecked
     for (const fmt of ['pdf', 'docx', 'jpg', 'png']) {
       const opt = dialog.querySelector(`[data-extension-option="${fmt}"]`);
       expect(opt?.getAttribute('aria-checked')).toBe('true');
@@ -35,6 +35,9 @@ describe('Look More extension checklist & replacement', () => {
       'pptx',
       'webp',
       'avif',
+      'bmp',
+      'tiff',
+      'heic',
       'md',
       'txt',
       'csv',

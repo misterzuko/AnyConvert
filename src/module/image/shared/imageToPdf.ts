@@ -25,7 +25,14 @@ import {
 } from './imageConverter';
 import { computeBwScannerGrayscale } from './scannerFilter';
 
-export type ImageToPdfSourceFormat = 'jpg' | 'png' | 'avif';
+export type ImageToPdfSourceFormat =
+  | 'jpg'
+  | 'png'
+  | 'webp'
+  | 'avif'
+  | 'bmp'
+  | 'tiff'
+  | 'heic';
 export type ImagePdfColorMode = 'normal' | 'bw-scanner';
 export type ImagePdfPageSize = 'auto' | 'a4' | 'letter';
 
@@ -267,7 +274,7 @@ async function renderImagePageBytes(
     }
   }
 
-  const decoded = await decodeRasterSource(file, signal);
+  const decoded = await decodeRasterSource(file, signal, sourceFormat);
   const { width, height, drawSource } = decoded;
 
   const needsPixelReadback =

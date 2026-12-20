@@ -25,9 +25,8 @@ export function createImageToPdfView(sourceFormat: ImageToPdfSourceFormat) {
     );
     const acceptedFormats: readonly ImageToPdfSourceFormat[] =
       preset?.acceptFormats && preset.acceptFormats.length > 0
-        ? (preset.acceptFormats.filter(
-            (fmt): fmt is ImageToPdfSourceFormat =>
-              fmt === 'jpg' || fmt === 'png' || fmt === 'avif',
+        ? (preset.acceptFormats.filter((fmt) =>
+            ['jpg', 'png', 'webp', 'avif', 'bmp', 'tiff', 'heic'].includes(fmt),
           ) as ImageToPdfSourceFormat[])
         : [sourceFormat];
     const resolvedFormats =

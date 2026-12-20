@@ -8,7 +8,7 @@ import {
 } from '../../types';
 
 export type RasterFormat = 'jpg' | 'png' | 'webp' | 'avif';
-export type RasterSourceFormat = RasterFormat;
+export type RasterSourceFormat = RasterFormat | 'bmp' | 'tiff' | 'heic';
 
 export interface RasterConversionOptions {
   /** Compression quality between 0.1 and 1 (used for JPG, WEBP, and AVIF). */
@@ -59,6 +59,35 @@ const FORMAT_META: Record<
     extensionsHint: '.avif',
     validMimes: ['image/avif'],
     validExts: ['.avif'],
+  },
+  bmp: {
+    mime: 'image/bmp',
+    ext: 'bmp',
+    accept: '.bmp,image/bmp,image/x-ms-bmp',
+    extensionsHint: '.bmp',
+    validMimes: ['image/bmp', 'image/x-ms-bmp', 'image/x-bmp'],
+    validExts: ['.bmp'],
+  },
+  tiff: {
+    mime: 'image/tiff',
+    ext: 'tiff',
+    accept: '.tif,.tiff,image/tiff',
+    extensionsHint: '.tif, .tiff',
+    validMimes: ['image/tiff', 'image/tif', 'image/x-tiff'],
+    validExts: ['.tif', '.tiff'],
+  },
+  heic: {
+    mime: 'image/heic',
+    ext: 'heic',
+    accept: '.heic,.heif,image/heic,image/heif',
+    extensionsHint: '.heic, .heif',
+    validMimes: [
+      'image/heic',
+      'image/heif',
+      'image/heic-sequence',
+      'image/heif-sequence',
+    ],
+    validExts: ['.heic', '.heif'],
   },
 };
 
@@ -131,7 +160,17 @@ export interface DecodedRasterSource {
 export async function decodeRasterSource(
   file: File,
   signal?: AbortSignal,
+  sourceFormat?: RasterSourceFormat,
 ): Promise<DecodedRasterSource> {
+  if (sourceFormat === 'tiff') {
+    const { decodeTiffSource } = await import('./tiffDecoder');
+    return decodeTiffSource(file, signal);
+  }
+  if (sourceFormat === 'heic') {
+    const { decodeHeicSource } = await import('./heicDecoder');
+    return decodeHeicSource(file, signal);
+  }
+
   let width = 0;
   let height = 0;
   let drawSource: CanvasImageSource;
@@ -194,7 +233,7 @@ export async function convertRasterImage(
 
   onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
 
-  const decoded = await decodeRasterSource(file, signal);
+  const decoded = await decodeRasterSource(file, signal, sourceFormat);
   const { width, height, drawSource } = decoded;
 
   onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 60 });

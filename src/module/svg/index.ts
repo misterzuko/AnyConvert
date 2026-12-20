@@ -23,6 +23,36 @@ function createSvgModule(
   };
 }
 
+import type { IcoConversionOptions } from '../image/shared/icoEncoder';
+import { createToIcoView } from '../image/shared/IcoConverterView';
+import {
+  convertSvgToIco,
+  convertSvgToPdf,
+  type SvgToPdfOptions,
+} from './shared/svgConverter';
+import { SvgToPdfView } from './shared/SvgToPdfView';
+
 export const svgToPngModule = createSvgModule('svg-to-png', 'png');
 export const svgToJpgModule = createSvgModule('svg-to-jpg', 'jpg');
 export const svgToWebpModule = createSvgModule('svg-to-webp', 'webp');
+export const svgToAvifModule = createSvgModule('svg-to-avif', 'avif');
+
+export const svgToPdfModule: ConverterModule<SvgToPdfOptions> = {
+  id: 'svg-to-pdf',
+  modulePath: 'module/svg/to_pdf',
+  sourceFormat: 'svg',
+  targetFormat: 'pdf',
+  accept: '.svg,image/svg+xml',
+  convert: convertSvgToPdf,
+  View: SvgToPdfView,
+};
+
+export const svgToIcoModule: ConverterModule<IcoConversionOptions> = {
+  id: 'svg-to-ico',
+  modulePath: 'module/svg/to_ico',
+  sourceFormat: 'svg',
+  targetFormat: 'ico',
+  accept: '.svg,image/svg+xml',
+  convert: convertSvgToIco,
+  View: createToIcoView('svg'),
+};

@@ -203,6 +203,14 @@ export async function convertSvgToRaster(
 
   canvas.width = 0;
   canvas.height = 0;
+
+  if (targetFormat === 'avif' && outputBlob.type !== targetMeta.mime) {
+    throw new ConverterError(
+      'CONVERSION_FAILED',
+      'Browser does not support native AVIF encoding',
+    );
+  }
+
   throwIfAborted(signal);
 
   const baseName = getBaseFileName(file.name);
@@ -222,4 +230,131 @@ export async function convertSvgToRaster(
     ],
     pageCount: 1,
   };
+}
+
+export interface SvgToPdfOptions {
+  /** Render scale multiplier (default 2). */
+  scale?: number;
+  /** Solid background fill behind transparent SVG pixels (default '#ffffff'). */
+  backgroundColor?: string;
+}
+
+export async function convertSvgToPdf(
+  file: File,
+  options: SvgToPdfOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelySvgFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected SVG file');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'SVG file is empty');
+  }
+  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+  const rawText = await readBlobAsText(file);
+  throwIfAborted(signal);
+  const normalized = normalizeSvgDocument(rawText);
+
+  const scale = Math.min(4, Math.max(0.5, options.scale ?? 2));
+  const outWidth = Math.max(1, Math.round(normalized.width * scale));
+  const outHeight = Math.max(1, Math.round(normalized.height * scale));
+
+  onProgress?.({ phase: 'processing', current: 1, total: 1, percent: 45 });
+  const img = await loadSvgImage(normalized.svgText);
+  throwIfAborted(signal);
+
+  const canvas = document.createElement('canvas');
+  canvas.width = outWidth;
+  canvas.height = outHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new ConverterError('CONVERSION_FAILED', 'Canvas 2D context unavailable');
+  }
+
+  ctx.fillStyle = options.backgroundColor ?? '#ffffff';
+  ctx.fillRect(0, 0, outWidth, outHeight);
+  ctx.drawImage(img, 0, 0, outWidth, outHeight);
+
+  const pngBlob = await canvasToBlob(canvas, 'image/png');
+  canvas.width = 0;
+  canvas.height = 0;
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 75 });
+
+  const { PDFDocument } = await import('pdf-lib');
+  const { bytesToBlob } = await import('../../shared/bufferUtils');
+  const pdfDoc = await PDFDocument.create();
+  const pngBytes = new Uint8Array(await pngBlob.arrayBuffer());
+  const embedded = await pdfDoc.embedPng(pngBytes);
+
+  // Convert CSS px (96 DPI) to PDF pt (72 DPI)
+  const pdfWidth = Math.max(1, normalized.width * 0.75);
+  const pdfHeight = Math.max(1, normalized.height * 0.75);
+  const page = pdfDoc.addPage([pdfWidth, pdfHeight]);
+  page.drawImage(embedded, {
+    x: 0,
+    y: 0,
+    width: pdfWidth,
+    height: pdfHeight,
+  });
+
+  const pdfBytes = await pdfDoc.save();
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'finalizing', current: 1, total: 1, percent: 100 });
+
+  return {
+    artifacts: [
+      {
+        fileName: `${getBaseFileName(file.name)}.pdf`,
+        mimeType: 'application/pdf',
+        blob: bytesToBlob(pdfBytes, 'application/pdf'),
+        width: Math.round(pdfWidth),
+        height: Math.round(pdfHeight),
+      },
+    ],
+    pageCount: 1,
+  };
+}
+
+export async function convertSvgToIco(
+  file: File,
+  options: import('../../image/shared/icoEncoder').IcoConversionOptions = {},
+  onProgress?: ProgressCallback,
+  signal?: AbortSignal,
+): Promise<ConversionResult> {
+  if (!isLikelySvgFile(file)) {
+    throw new ConverterError('INVALID_FILE_TYPE', 'Expected SVG file');
+  }
+  if (file.size === 0) {
+    throw new ConverterError('EMPTY_FILE', 'SVG file is empty');
+  }
+  assertFileSizeLimit(file, MAX_IMAGE_FILE_BYTES);
+  throwIfAborted(signal);
+
+  onProgress?.({ phase: 'loading', current: 0, total: 1, percent: 15 });
+  const rawText = await readBlobAsText(file);
+  throwIfAborted(signal);
+  const normalized = normalizeSvgDocument(rawText);
+
+  const img = await loadSvgImage(normalized.svgText);
+  throwIfAborted(signal);
+
+  const { convertCanvasSourceToIco } = await import(
+    '../../image/shared/icoEncoder'
+  );
+  return convertCanvasSourceToIco(
+    getBaseFileName(file.name),
+    img,
+    normalized.width,
+    normalized.height,
+    options,
+    onProgress,
+    signal,
+  );
 }
