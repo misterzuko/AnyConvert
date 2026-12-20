@@ -148,7 +148,12 @@ export default defineConfig({
         cleanupOutdatedCaches: true,
         clientsClaim: true,
         navigateFallback: 'index.html',
-        navigateFallbackDenylist: [/^\/_vercel\//, /^\/offline-manifest\.json$/],
+        navigateFallbackDenylist: [
+          /^\/_vercel\//,
+          /^\/offline-manifest\.json$/,
+          /^\/robots\.txt$/,
+          /^\/sitemap\.xml$/,
+        ],
         runtimeCaching: [
           {
             urlPattern: /\/assets\/.*\.(?:js|mjs)$/i,

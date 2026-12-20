@@ -20,7 +20,10 @@ export function ConverterGrid({
 
   if (!hasActiveSelection) {
     return (
-      <p className="mt-8 text-center text-xs font-medium text-slate-500 sm:text-sm">
+      <p
+        data-nosnippet=""
+        className="mt-8 text-center text-xs font-medium text-slate-500 sm:text-sm"
+      >
         {t.controls.selectFileTypeHint}
       </p>
     );

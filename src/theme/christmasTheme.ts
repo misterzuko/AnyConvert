@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'preact/hooks';
 
 export const CHRISTMAS_THEME_MONTH_INDEX = 11; // December (0-indexed)
-export const CHRISTMAS_THEME_START_DAY = 20;
+export const CHRISTMAS_THEME_START_DAY = 22;
 
 /**
  * Returns `true` when the seasonal Christmas theme (SnowOverlay + MerryHat)
- * should be active: automatically enabled from December 20 through December 31
+ * should be active: automatically enabled from December 22 through December 31
  * based on the user's local device clock.
  */
 export function isChristmasThemeActive(now: Date = new Date()): boolean {

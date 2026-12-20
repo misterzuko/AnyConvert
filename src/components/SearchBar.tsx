@@ -58,7 +58,11 @@ export function SearchBar({
   };
 
   return (
-    <div ref={containerRef} className="relative mx-auto w-full max-w-2xl">
+    <div
+      ref={containerRef}
+      data-nosnippet=""
+      className="relative mx-auto w-full max-w-2xl"
+    >
       <form
         role="search"
         className="relative z-10"

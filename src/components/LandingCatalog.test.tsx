@@ -12,9 +12,9 @@ describe('Landing page progressive converter disclosure', () => {
     vi.useRealTimers();
   });
 
-  it('renders Navbar AnyConvert logo, tagline, wide SearchBar, 4 File Types, and Footer initially without converter cards (Christmas theme archived before Dec 20)', () => {
+  it('renders Navbar AnyConvert logo, tagline, wide SearchBar, 4 File Types, and Footer initially without converter cards (Christmas theme archived before Dec 22)', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 17, 9, 0, 0));
+    vi.setSystemTime(new Date(2026, 11, 20, 9, 0, 0));
 
     render(<App />);
 
@@ -42,9 +42,9 @@ describe('Landing page progressive converter disclosure', () => {
     expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');
   });
 
-  it('automatically activates MerryHat and SnowOverlay starting December 20', () => {
+  it('automatically activates MerryHat and SnowOverlay starting December 22', () => {
     vi.useFakeTimers();
-    vi.setSystemTime(new Date(2026, 11, 20, 0, 0, 0));
+    vi.setSystemTime(new Date(2026, 11, 22, 0, 0, 0));
 
     render(<App />);
 

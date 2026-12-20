@@ -23,7 +23,7 @@ export function FileTypeSelector({
     : -1;
 
   return (
-    <div className="mx-auto mt-6 w-full max-w-2xl md:mt-7">
+    <div data-nosnippet="" className="mx-auto mt-6 w-full max-w-2xl md:mt-7">
       <div
         role="group"
         aria-label={t.controls.fileTypeGroupLabel}
