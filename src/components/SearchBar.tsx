@@ -157,21 +157,20 @@ export function SearchBar({
                     onClick={(event) =>
                       handleShortcutClick(shortcut, event.currentTarget)
                     }
-                    className="clay-pill clay-focus flex min-h-[48px] w-full cursor-pointer items-center gap-2 rounded-xl px-2.5 py-2 text-left sm:gap-2.5"
+                    className="clay-pill clay-focus flex min-h-[52px] w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left"
                   >
                     {shortcut.isScanner ? (
                       <span
                         aria-hidden="true"
-                        className="clay-tile flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-600 sm:h-9 sm:w-9"
+                        className="clay-tile flex h-9 w-9 shrink-0 items-center justify-center p-1.5 text-blue-600"
                       >
-                        <ScanLine className="h-4 w-4 sm:h-4.5 sm:w-4.5" />
+                        <ScanLine className="h-5 w-5" strokeWidth={2} />
                       </span>
                     ) : (
                       <ExtensionIcon
                         format={shortcut.sourceFormats[0]}
-                        size="sm"
+                        size="xs"
                         decorative
-                        className="h-8 w-8 p-1.5 sm:h-9 sm:w-9"
                       />
                     )}
 

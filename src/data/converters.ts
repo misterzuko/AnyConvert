@@ -252,6 +252,36 @@ export interface ConverterItem {
 
 export const MAX_VISIBLE_FILE_TYPES = 4;
 
+export type SourceCategoryGroupId =
+  | 'documents'
+  | 'images'
+  | 'media'
+  | 'archives';
+
+export interface SourceCategoryGroup {
+  id: SourceCategoryGroupId;
+  formats: readonly SourceCategory[];
+}
+
+export const SOURCE_FILE_TYPE_GROUPS: readonly SourceCategoryGroup[] = [
+  {
+    id: 'documents',
+    formats: ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv'],
+  },
+  {
+    id: 'images',
+    formats: ['jpg', 'png', 'webp', 'avif', 'bmp', 'tiff', 'heic', 'svg'],
+  },
+  {
+    id: 'media',
+    formats: ['mp3', 'mp4', 'wav'],
+  },
+  {
+    id: 'archives',
+    formats: ['zip', 'rar', 'tar'],
+  },
+];
+
 export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
   'pdf',
   'docx',

@@ -28,6 +28,9 @@ export const en: TranslationDictionary = {
       'scanner-pdf': {
         title: 'Scanner',
       },
+      'heic-to-png': {
+        title: 'HEIC to PNG',
+      },
       'pdf-to-docs': {
         title: 'PDF to Word',
       },
@@ -48,9 +51,6 @@ export const en: TranslationDictionary = {
       },
       'png-to-jpg': {
         title: 'PNG to JPG',
-      },
-      'webp-to-png': {
-        title: 'WEBP to PNG',
       },
       'rar-to-zip': {
         title: 'RAR to ZIP',
@@ -107,6 +107,12 @@ export const en: TranslationDictionary = {
     selectMoreHint: 'Select {remaining} more to apply.',
     imageSoonBadge: 'Image soon',
     doneButton: 'Done',
+    groups: {
+      documents: 'Documents & Text',
+      images: 'Images & Vector',
+      media: 'Audio & Video',
+      archives: 'Archives',
+    },
   },
   converter: {
     uploadButton: 'Select File',

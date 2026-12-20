@@ -24,7 +24,13 @@ describe('Quick Search button frequently searched shortcuts', () => {
     const scannerBtn = screen.getByTestId('frequent-shortcut-scanner-pdf');
     expect(scannerBtn.textContent).toBe('Scanner');
     expect(scannerBtn.closest('li')?.className ?? '').not.toContain('col-span-2');
-    expect(scannerBtn.closest('ul')?.className).toContain('grid-cols-2');
+    const shortcutList = scannerBtn.closest('ul');
+    expect(shortcutList?.className).toContain('grid-cols-2');
+    expect(shortcutList?.children[0]?.contains(scannerBtn)).toBe(true);
+    const heicBtn = screen.getByTestId('frequent-shortcut-heic-to-png');
+    expect(heicBtn.textContent).toBe('HEIC to PNG');
+    expect(shortcutList?.children[1]?.contains(heicBtn)).toBe(true);
+    expect(heicBtn.closest('li')?.className ?? '').not.toContain('hidden');
 
     expect(screen.getByTestId('frequent-shortcut-pdf-to-docs').textContent).toBe(
       'PDF to Word',
@@ -41,18 +47,28 @@ describe('Quick Search button frequently searched shortcuts', () => {
     expect(screen.getByTestId('frequent-shortcut-pptx-to-pdf').textContent).toBe(
       'PPTX to PDF',
     );
+    expect(
+      screen.getByTestId('frequent-shortcut-pptx-to-pdf').closest('li')?.className,
+    ).toContain('hidden sm:block');
     expect(screen.getByTestId('frequent-shortcut-mp4-to-mp3').textContent).toBe(
       'MP4 to MP3',
     );
     expect(
       screen.getByTestId('frequent-shortcut-mp4-to-mp3').closest('li')?.className,
     ).toContain('hidden sm:block');
+
+    // Scanner tile uses identical h-9 w-9 dimensions as other shortcut tiles
+    const scannerTile = scannerBtn.querySelector('.clay-tile');
+    const pdfTile = screen
+      .getByTestId('frequent-shortcut-pdf-to-docs')
+      .querySelector('.clay-tile');
+    expect(scannerTile?.className).toContain('h-9 w-9');
+    expect(pdfTile?.className).toContain('h-9 w-9');
+    expect(pdfTile?.className).not.toContain('h-10 w-10');
     expect(screen.getByTestId('frequent-shortcut-png-to-jpg').textContent).toBe(
       'PNG to JPG',
     );
-    expect(screen.getByTestId('frequent-shortcut-webp-to-png').textContent).toBe(
-      'WEBP to PNG',
-    );
+    expect(screen.queryByTestId('frequent-shortcut-webp-to-png')).toBeNull();
     expect(screen.getByTestId('frequent-shortcut-rar-to-zip').textContent).toBe(
       'RAR to ZIP',
     );

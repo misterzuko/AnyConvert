@@ -3,12 +3,13 @@ import type { FileFormat } from '../i18n/types';
 
 export interface ExtensionIconProps {
   format: FileFormat;
-  size?: 'sm' | 'md' | 'lg' | 'responsive';
+  size?: 'xs' | 'sm' | 'md' | 'lg' | 'responsive';
   decorative?: boolean;
   className?: string;
 }
 
 const TILE_SIZE_CLASSES: Record<NonNullable<ExtensionIconProps['size']>, string> = {
+  xs: 'h-9 w-9 p-1.5',
   sm: 'h-10 w-10 p-1.5',
   md: 'h-12 w-12 p-2',
   lg: 'h-16 w-16 p-2.5',
@@ -16,6 +17,7 @@ const TILE_SIZE_CLASSES: Record<NonNullable<ExtensionIconProps['size']>, string>
 };
 
 const IMG_SIZE_CLASSES: Record<NonNullable<ExtensionIconProps['size']>, string> = {
+  xs: 'h-6 w-6',
   sm: 'h-7 w-7',
   md: 'h-9 w-9',
   lg: 'h-11 w-11',
@@ -23,6 +25,7 @@ const IMG_SIZE_CLASSES: Record<NonNullable<ExtensionIconProps['size']>, string> 
 };
 
 const IMG_PIXEL_SIZES: Record<NonNullable<ExtensionIconProps['size']>, number> = {
+  xs: 24,
   sm: 28,
   md: 36,
   lg: 44,
@@ -33,6 +36,7 @@ const PLACEHOLDER_TEXT_CLASSES: Record<
   NonNullable<ExtensionIconProps['size']>,
   string
 > = {
+  xs: 'text-[8px]',
   sm: 'text-[9px]',
   md: 'text-[10px]',
   lg: 'text-xs',

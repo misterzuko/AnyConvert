@@ -28,6 +28,9 @@ export const id: TranslationDictionary = {
       'scanner-pdf': {
         title: 'Scanner',
       },
+      'heic-to-png': {
+        title: 'HEIC ke PNG',
+      },
       'pdf-to-docs': {
         title: 'PDF ke Word',
       },
@@ -48,9 +51,6 @@ export const id: TranslationDictionary = {
       },
       'png-to-jpg': {
         title: 'PNG ke JPG',
-      },
-      'webp-to-png': {
-        title: 'WEBP ke PNG',
       },
       'rar-to-zip': {
         title: 'RAR ke ZIP',
@@ -107,6 +107,12 @@ export const id: TranslationDictionary = {
     selectMoreHint: 'Pilih {remaining} lagi untuk menerapkan.',
     imageSoonBadge: 'Gambar segera',
     doneButton: 'Selesai',
+    groups: {
+      documents: 'Dokumen & Teks',
+      images: 'Gambar & Vektor',
+      media: 'Audio & Video',
+      archives: 'Arsip',
+    },
   },
   converter: {
     uploadButton: 'Pilih File',

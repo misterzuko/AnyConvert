@@ -1,8 +1,10 @@
 import { ShieldCheck } from 'lucide-preact';
 import { useI18n } from '../i18n/useI18n';
+import { getCurrentAppVersion } from '../pwa/releaseNotes';
 
 export function Footer() {
   const { t } = useI18n();
+  const appVersion = `V ${getCurrentAppVersion()}`;
 
   return (
     <footer
@@ -18,7 +20,9 @@ export function Footer() {
           <span>{t.footer.privacyNote}</span>
         </div>
         <div className="inline-flex items-center gap-3 text-slate-600">
-          <span className="font-medium">V 0.0.1 Beta</span>
+          <span className="font-medium" data-testid="footer-app-version">
+            {appVersion}
+          </span>
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>

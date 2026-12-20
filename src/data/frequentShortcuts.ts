@@ -38,6 +38,12 @@ export const FREQUENT_SHORTCUTS: readonly FrequentShortcut[] = [
     },
   },
   {
+    id: 'heic-to-png',
+    converterId: 'heic-to-png',
+    sourceFormats: ['heic'],
+    targetFormat: 'png',
+  },
+  {
     id: 'pdf-to-docs',
     converterId: 'pdf-to-docs',
     sourceFormats: ['pdf'],
@@ -66,6 +72,7 @@ export const FREQUENT_SHORTCUTS: readonly FrequentShortcut[] = [
     converterId: 'pptx-to-pdf',
     sourceFormats: ['pptx'],
     targetFormat: 'pdf',
+    desktopOnly: true,
   },
   {
     id: 'mp4-to-mp3',
@@ -79,13 +86,6 @@ export const FREQUENT_SHORTCUTS: readonly FrequentShortcut[] = [
     converterId: 'png-to-jpg',
     sourceFormats: ['png'],
     targetFormat: 'jpg',
-    desktopOnly: true,
-  },
-  {
-    id: 'webp-to-png',
-    converterId: 'webp-to-png',
-    sourceFormats: ['webp'],
-    targetFormat: 'png',
     desktopOnly: true,
   },
   {

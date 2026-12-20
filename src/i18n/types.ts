@@ -95,6 +95,7 @@ export type ConverterToolId =
 
 export type FrequentShortcutId =
   | 'scanner-pdf'
+  | 'heic-to-png'
   | 'pdf-to-docs'
   | 'docx-to-pdf'
   | 'xlsx-to-pdf'
@@ -102,7 +103,6 @@ export type FrequentShortcutId =
   | 'pptx-to-pdf'
   | 'mp4-to-mp3'
   | 'png-to-jpg'
-  | 'webp-to-png'
   | 'rar-to-zip';
 
 export interface FrequentShortcutCopy {
@@ -161,6 +161,12 @@ export interface TranslationDictionary {
     selectMoreHint: string;
     imageSoonBadge: string;
     doneButton: string;
+    groups: {
+      documents: string;
+      images: string;
+      media: string;
+      archives: string;
+    };
   };
   converter: {
     uploadButton: string;

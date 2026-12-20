@@ -18,9 +18,18 @@ describe('Look More extension checklist & replacement', () => {
 
     const dialog = screen.getByTestId('look-more-modal');
     expect(within(dialog).getByText('All File Extensions')).toBeTruthy();
-    expect(within(dialog).getByTestId('look-more-count').textContent).toBe(
-      '4/4 displayed',
-    );
+    expect(within(dialog).queryByTestId('look-more-count')).toBeNull();
+    expect(within(dialog).queryByText('4/4 displayed')).toBeNull();
+    expect(
+      within(dialog).queryByText(
+        'Selecting another extension replaces the oldest one.',
+      ),
+    ).toBeNull();
+
+    expect(within(dialog).getByText('Documents & Text')).toBeTruthy();
+    expect(within(dialog).getByText('Images & Vector')).toBeTruthy();
+    expect(within(dialog).getByText('Audio & Video')).toBeTruthy();
+    expect(within(dialog).getByText('Archives')).toBeTruthy();
 
     const checkboxes = within(dialog).getAllByRole('checkbox');
     expect(checkboxes).toHaveLength(21);
@@ -105,12 +114,9 @@ describe('Look More extension checklist & replacement', () => {
     fireEvent.click(screen.getByTestId('look-more-button'));
     const dialog = screen.getByTestId('look-more-modal');
 
-    // Uncheck PDF -> 3/4, Done disabled until 4th is chosen
+    // Uncheck PDF -> Done disabled until 4th is chosen
     fireEvent.click(
       dialog.querySelector('[data-extension-option="pdf"]') as HTMLButtonElement,
-    );
-    expect(within(dialog).getByTestId('look-more-count').textContent).toBe(
-      '3/4 displayed',
     );
     const doneBtn = within(dialog).getByRole('button', {
       name: 'Done',
@@ -142,6 +148,10 @@ describe('Look More extension checklist & replacement', () => {
     fireEvent.click(lookMoreBtn);
     const dialog = screen.getByTestId('look-more-modal');
     expect(within(dialog).getByText('Semua Ekstensi File')).toBeTruthy();
+    expect(within(dialog).getByText('Dokumen & Teks')).toBeTruthy();
+    expect(within(dialog).getByText('Gambar & Vektor')).toBeTruthy();
+    expect(within(dialog).getByText('Audio & Video')).toBeTruthy();
+    expect(within(dialog).getByText('Arsip')).toBeTruthy();
     expect(within(dialog).queryByText('Gambar segera')).toBeNull();
     expect(dialog.querySelector('[data-extension-option="mp3"]')).toBeTruthy();
     expect(dialog.querySelector('[data-extension-option="mp4"]')).toBeTruthy();

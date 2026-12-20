@@ -1,9 +1,9 @@
 import { Check, X } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
 import {
-  ALL_SOURCE_FILE_TYPES,
   EXTENSION_ASSETS,
   MAX_VISIBLE_FILE_TYPES,
+  SOURCE_FILE_TYPE_GROUPS,
   toggleVisibleCategory,
 } from '../data/converters';
 import type { SourceCategory } from '../i18n/types';
@@ -111,12 +111,6 @@ export function LookMoreModal({
 
   const remaining = MAX_VISIBLE_FILE_TYPES - draftCategories.length;
   const isComplete = remaining === 0;
-  const countLabel = t.lookMoreModal.selectionCount
-    .replace('{count}', String(draftCategories.length))
-    .replace('{max}', String(MAX_VISIBLE_FILE_TYPES));
-  const hintLabel = isComplete
-    ? t.lookMoreModal.replaceHint
-    : t.lookMoreModal.selectMoreHint.replace('{remaining}', String(remaining));
 
   const handleToggleExtension = (format: SourceCategory) => {
     const next = toggleVisibleCategory(draftCategories, format);
@@ -198,72 +192,79 @@ export function LookMoreModal({
           </div>
         </div>
 
-        <div className="mx-4 mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-slate-100/80 px-3.5 py-2 text-xs sm:mx-6">
-          <span
-            data-testid="look-more-count"
-            className="font-bold text-slate-800"
-          >
-            {countLabel}
-          </span>
-          <span className="text-slate-500">{hintLabel}</span>
-        </div>
-
-        <div className="grid flex-1 grid-cols-2 gap-2 overflow-y-auto px-4 pb-4 sm:gap-3 sm:px-6">
-          {ALL_SOURCE_FILE_TYPES.map((format) => {
-            const asset = EXTENSION_ASSETS[format];
-            const isChecked = draftCategories.includes(format);
-
-            return (
-              <button
-                key={format}
-                type="button"
-                role="checkbox"
-                aria-checked={isChecked}
-                data-extension-option={format}
-                onClick={() => handleToggleExtension(format)}
-                className={`clay-focus flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-2xl border px-2.5 py-2 text-left transition-all sm:gap-3 sm:px-3 sm:py-2.5 ${
-                  isChecked
-                    ? 'bg-white shadow-sm'
-                    : 'border-white/80 bg-white/55 hover:bg-white/90'
-                }`}
-                style={{
-                  borderColor: isChecked
-                    ? `color-mix(in srgb, ${asset.fg} 42%, transparent)`
-                    : undefined,
-                }}
+        <div className="flex-1 space-y-4 overflow-y-auto px-4 pt-1 pb-4 sm:space-y-5 sm:px-6">
+          {SOURCE_FILE_TYPE_GROUPS.map((group) => (
+            <section
+              key={group.id}
+              aria-labelledby={`look-more-group-${group.id}`}
+              data-testid={`look-more-group-${group.id}`}
+            >
+              <h3
+                id={`look-more-group-${group.id}`}
+                className="mb-2 px-0.5 text-[11px] font-bold tracking-wider text-slate-500 uppercase"
               >
-                <div className="flex min-w-0 items-center gap-2 sm:gap-3">
-                  <ExtensionIcon format={format} size="sm" decorative />
-                  <div className="min-w-0">
-                    <span className="block truncate text-xs font-bold tracking-wide text-slate-900 uppercase sm:text-sm">
-                      {t.categories[format]}
-                    </span>
-                    {asset.imageComingSoon && (
-                      <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
-                        {t.lookMoreModal.imageSoonBadge}
-                      </span>
-                    )}
-                  </div>
-                </div>
+                {t.lookMoreModal.groups[group.id]}
+              </h3>
 
-                <span
-                  aria-hidden="true"
-                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
-                    isChecked
-                      ? 'text-white'
-                      : 'border-slate-300 bg-slate-100/80 text-transparent'
-                  }`}
-                  style={
-                    isChecked
-                      ? { backgroundColor: asset.fg, borderColor: asset.fg }
-                      : undefined
-                  }
-                >
-                  <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
-                </span>
-              </button>
-            );
-          })}
+              <div className="grid grid-cols-2 gap-2 sm:gap-3">
+                {group.formats.map((format) => {
+                  const asset = EXTENSION_ASSETS[format];
+                  const isChecked = draftCategories.includes(format);
+
+                  return (
+                    <button
+                      key={format}
+                      type="button"
+                      role="checkbox"
+                      aria-checked={isChecked}
+                      data-extension-option={format}
+                      onClick={() => handleToggleExtension(format)}
+                      className={`clay-focus flex min-h-12 cursor-pointer items-center justify-between gap-2 rounded-2xl border px-2.5 py-2 text-left transition-all sm:gap-3 sm:px-3 sm:py-2.5 ${
+                        isChecked
+                          ? 'bg-white shadow-sm'
+                          : 'border-white/80 bg-white/55 hover:bg-white/90'
+                      }`}
+                      style={{
+                        borderColor: isChecked
+                          ? `color-mix(in srgb, ${asset.fg} 42%, transparent)`
+                          : undefined,
+                      }}
+                    >
+                      <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+                        <ExtensionIcon format={format} size="sm" decorative />
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-bold tracking-wide text-slate-900 uppercase sm:text-sm">
+                            {t.categories[format]}
+                          </span>
+                          {asset.imageComingSoon && (
+                            <span className="mt-0.5 inline-block rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">
+                              {t.lookMoreModal.imageSoonBadge}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition-colors ${
+                          isChecked
+                            ? 'text-white'
+                            : 'border-slate-300 bg-slate-100/80 text-transparent'
+                        }`}
+                        style={
+                          isChecked
+                            ? { backgroundColor: asset.fg, borderColor: asset.fg }
+                            : undefined
+                        }
+                      >
+                        <Check className="h-3.5 w-3.5" strokeWidth={2.75} />
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          ))}
         </div>
 
         <div className="shrink-0 border-t border-slate-200/70 bg-[var(--surface-clay)] px-4 pt-3 pb-[calc(0.875rem+env(safe-area-inset-bottom,0px))] sm:px-6 sm:py-3.5">
