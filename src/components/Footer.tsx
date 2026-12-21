@@ -19,7 +19,17 @@ export function Footer() {
           />
           <span>{t.footer.privacyNote}</span>
         </div>
-        <div className="inline-flex items-center gap-3 text-slate-600">
+        <div className="inline-flex flex-wrap items-center justify-center gap-3 text-slate-600">
+          <a
+            href="/privacy-policy.html"
+            data-testid="footer-privacy-policy-link"
+            className="clay-focus rounded-lg font-medium text-slate-600 transition-colors hover:text-slate-900"
+          >
+            {t.footer.privacyPolicy}
+          </a>
+          <span aria-hidden="true" className="text-slate-300">
+            ·
+          </span>
           <span className="font-medium" data-testid="footer-app-version">
             {appVersion}
           </span>

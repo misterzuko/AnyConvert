@@ -345,5 +345,6 @@ export interface TranslationDictionary {
   };
   footer: {
     privacyNote: string;
+    privacyPolicy: string;
   };
 }

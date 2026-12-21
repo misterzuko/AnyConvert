@@ -307,5 +307,6 @@ export const id: TranslationDictionary = {
   },
   footer: {
     privacyNote: '100% Sisi Klien · Diproses lokal di browser Anda',
+    privacyPolicy: 'Kebijakan Privasi',
   },
 };

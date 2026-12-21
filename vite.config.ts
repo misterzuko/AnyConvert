@@ -189,6 +189,7 @@ export default defineConfig({
           /^\/\.well-known\//,
           /^\/offline-manifest\.json$/,
           /^\/release-notes\.json$/,
+          /^\/privacy-policy\.html$/,
           /^\/robots\.txt$/,
           /^\/sitemap\.xml$/,
         ],

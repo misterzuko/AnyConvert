@@ -306,5 +306,6 @@ export const en: TranslationDictionary = {
   },
   footer: {
     privacyNote: '100% Client-Side · Processed locally in your browser',
+    privacyPolicy: 'Privacy Policy',
   },
 };

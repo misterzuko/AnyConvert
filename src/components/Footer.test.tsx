@@ -39,6 +39,9 @@ describe('Footer', () => {
     expect(
       screen.getByText('100% Sisi Klien · Diproses lokal di browser Anda'),
     ).toBeTruthy();
+    const privacyLink = screen.getByTestId('footer-privacy-policy-link');
+    expect(privacyLink.textContent).toBe('Kebijakan Privasi');
+    expect(privacyLink.getAttribute('href')).toBe('/privacy-policy.html');
     expect(screen.getByTestId('footer-app-version').textContent).toBe(
       `V ${getCurrentAppVersion()}`,
     );
