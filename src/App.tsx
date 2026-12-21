@@ -5,6 +5,7 @@ import { ConverterGrid } from './components/ConverterGrid';
 import { ConverterModal } from './components/ConverterModal';
 import { FileTypeSelector } from './components/FileTypeSelector';
 import { Footer } from './components/Footer';
+import { InstallAppModal } from './components/InstallAppModal';
 import { LookMoreModal } from './components/LookMoreModal';
 import { Navbar } from './components/Navbar';
 import { PwaToast } from './components/PwaToast';
@@ -79,6 +80,10 @@ function LandingWorkspace() {
   );
   const [query, setQuery] = useState('');
   const [lookMoreState, setLookMoreState] = useState<{
+    isOpen: boolean;
+    triggerEl: HTMLElement | null;
+  }>({ isOpen: false, triggerEl: null });
+  const [installModalState, setInstallModalState] = useState<{
     isOpen: boolean;
     triggerEl: HTMLElement | null;
   }>({ isOpen: false, triggerEl: null });
@@ -179,7 +184,10 @@ function LandingWorkspace() {
       {isChristmasTheme && (
         <SnowOverlay
           paused={Boolean(
-            selectedTool || lookMoreState.isOpen || pwaStatus.isUpdateModalOpen,
+            selectedTool ||
+              lookMoreState.isOpen ||
+              pwaStatus.isUpdateModalOpen ||
+              installModalState.isOpen,
           )}
         />
       )}
@@ -187,7 +195,12 @@ function LandingWorkspace() {
       <Navbar
         canInstallApp={pwaStatus.canTriggerNativeInstall}
         isInstallingApp={pwaStatus.isInstalling}
-        onInstallApp={() => void pwaStatus.installApp()}
+        onInstallApp={() =>
+          setInstallModalState({
+            isOpen: true,
+            triggerEl: document.activeElement as HTMLElement | null,
+          })
+        }
       />
 
       <main className="relative mx-auto flex w-full max-w-5xl flex-1 flex-col justify-center px-4 py-10 sm:px-6 sm:py-14 lg:px-8">
@@ -274,16 +287,39 @@ function LandingWorkspace() {
         updateVersion={pwaStatus.releaseNotes?.version ?? null}
         onDismissUpdate={pwaStatus.dismissUpdate}
         hasBottomOffset={Boolean(toastState?.item)}
-        showInstallPrompt={pwaStatus.showInstallPrompt}
+        showInstallPrompt={
+          pwaStatus.showInstallPrompt && !installModalState.isOpen
+        }
         isIosInstallHint={pwaStatus.isIosInstallHint}
         isInstalling={pwaStatus.isInstalling}
         isCachingOffline={pwaStatus.isCachingOffline}
         cachingProgress={pwaStatus.cachingProgress}
         offlineReady={pwaStatus.offlineReady}
-        onInstallApp={() => void pwaStatus.installApp()}
+        onInstallApp={() =>
+          setInstallModalState({
+            isOpen: true,
+            triggerEl: document.activeElement as HTMLElement | null,
+          })
+        }
         onDismissInstall={pwaStatus.dismissInstall}
         showOfflineReadyToast={pwaStatus.showOfflineReadyToast}
         onDismissOfflineReady={pwaStatus.dismissOfflineReady}
+      />
+
+      <InstallAppModal
+        isOpen={installModalState.isOpen}
+        canTriggerNativeInstall={pwaStatus.canTriggerNativeInstall}
+        isIosInstallHint={pwaStatus.isIosInstallHint}
+        isInstalling={pwaStatus.isInstalling}
+        triggerEl={installModalState.triggerEl}
+        onInstallBrowser={() => {
+          void pwaStatus.installApp().finally(() => {
+            setInstallModalState((prev) => ({ ...prev, isOpen: false }));
+          });
+        }}
+        onClose={() =>
+          setInstallModalState((prev) => ({ ...prev, isOpen: false }))
+        }
       />
 
       <UpdateModal

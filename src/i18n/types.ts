@@ -331,6 +331,15 @@ export interface TranslationDictionary {
     installButton: string;
     installingButton: string;
     installNavbarLabel: string;
+    installModalTitle: string;
+    installModalSubtitle: string;
+    installBrowserTitle: string;
+    installBrowserDesc: string;
+    installBrowserAction: string;
+    installPlayStoreTitle: string;
+    installPlayStoreDesc: string;
+    installWindowsTitle: string;
+    installWindowsDesc: string;
     offlineReadyTitle: string;
     offlineReadySubtitle: string;
   };
