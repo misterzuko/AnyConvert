@@ -175,7 +175,7 @@ function LandingWorkspace() {
     firstSpaceIdx === -1 ? '' : t.hero.tagline.slice(firstSpaceIdx);
 
   return (
-    <div id="top" className="light-clay-backdrop relative flex min-h-screen flex-col">
+    <div id="top" className="light-clay-backdrop relative flex min-h-screen supports-[height:100dvh]:min-h-dvh flex-col">
       {isChristmasTheme && (
         <SnowOverlay
           paused={Boolean(

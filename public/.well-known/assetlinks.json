@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "com.latentboxin.anyconverter.twa",
+        "sha256_cert_fingerprints": ["43:3B:9D:52:F9:96:67:D6:9A:68:5A:BC:D5:58:FD:9B:B7:D3:3D:F3:53:49:3A:0D:DB:D8:6A:57:94:A2:CB:17"]
+      }
+    }]

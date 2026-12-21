@@ -186,6 +186,7 @@ export default defineConfig({
         navigateFallback: 'index.html',
         navigateFallbackDenylist: [
           /^\/_vercel\//,
+          /^\/\.well-known\//,
           /^\/offline-manifest\.json$/,
           /^\/release-notes\.json$/,
           /^\/robots\.txt$/,
