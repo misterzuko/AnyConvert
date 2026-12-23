@@ -36,8 +36,9 @@ export function Footer() {
           <span aria-hidden="true" className="text-slate-300">
             ·
           </span>
+          
           <a
-            href="https://github.com/misterzuko"
+            href=""
             target="_blank"
             rel="noopener noreferrer"
             aria-label="GitHub misterzuko"
