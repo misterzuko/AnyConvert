@@ -1,11 +1,12 @@
 import { fireEvent, render, screen } from '@testing-library/preact';
 import { describe, expect, it, vi } from 'vitest';
+import type { Locale } from '../i18n/types';
 import { I18nProvider } from '../i18n/useI18n';
 import { UpdateModal, type UpdateModalProps } from './UpdateModal';
 
 function renderUpdateModal(
   props: Partial<UpdateModalProps> = {},
-  locale: 'en' | 'id' = 'id',
+  locale: Locale = 'id',
 ) {
   window.localStorage.setItem('anyconvert.locale', locale);
   const defaultProps: UpdateModalProps = {
@@ -109,5 +110,34 @@ describe('UpdateModal', () => {
     expect(retryBtn.textContent).toContain('Coba Lagi');
     fireEvent.click(retryBtn);
     expect(onStartUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('displays highlights in each supported language', () => {
+    const highlights = {
+      en: ['English highlight'],
+      id: ['Highlight Indonesia'],
+      ru: ['Русский список изменений'],
+      hi: ['हिंदी अपडेट नोट'],
+      fil: ['Filipino update note'],
+      zh: ['中文更新内容'],
+      ja: ['日本語の更新内容'],
+      de: ['Deutscher Update-Hinweis'],
+    } satisfies Record<Locale, string[]>;
+
+    for (const [locale, expectedItems] of Object.entries(highlights) as Array<
+      [Locale, string[]]
+    >) {
+      const { unmount } = renderUpdateModal(
+        {
+          releaseNotes: {
+            version: '1.0.1',
+            highlights,
+          },
+        },
+        locale,
+      );
+      expect(screen.getByText(expectedItems[0])).toBeTruthy();
+      unmount();
+    }
   });
 });

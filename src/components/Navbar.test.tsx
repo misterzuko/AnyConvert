@@ -33,14 +33,21 @@ describe('Navbar language dropdown', () => {
     expect(menu.className.split(/\s+/)).not.toContain('backdrop-blur-md');
 
     const items = within(menu).getAllByRole('menuitemradio');
-    expect(items).toHaveLength(2);
+    expect(items).toHaveLength(8);
 
-    const idItem = within(menu).getByRole('menuitemradio', { name: /ID/i });
-    const enItem = within(menu).getByRole('menuitemradio', { name: /EN/i });
-    expect(idItem.querySelector('img')?.getAttribute('src')).toBeTruthy();
-    expect(enItem.querySelector('img')?.getAttribute('src')).toBeTruthy();
-    expect(idItem.textContent?.trim()).toBe('');
-    expect(enItem.textContent?.trim()).toBe('');
+    const idItem = within(menu).getByRole('menuitemradio', { name: /^ID\b/i });
+    const enItem = within(menu).getByRole('menuitemradio', { name: /^EN\b/i });
+    const ruItem = within(menu).getByRole('menuitemradio', { name: /^RU\b/i });
+    const hiItem = within(menu).getByRole('menuitemradio', { name: /^HI\b/i });
+    const filItem = within(menu).getByRole('menuitemradio', { name: /^FIL\b/i });
+    const zhItem = within(menu).getByRole('menuitemradio', { name: /^ZH\b/i });
+    const jaItem = within(menu).getByRole('menuitemradio', { name: /^JA\b/i });
+    const deItem = within(menu).getByRole('menuitemradio', { name: /^DE\b/i });
+
+    for (const item of [idItem, enItem, ruItem, hiItem, filItem, zhItem, jaItem, deItem]) {
+      expect(item.querySelector('img')?.getAttribute('src')).toBeTruthy();
+      expect(item.textContent?.trim()).toBe('');
+    }
     expect(enItem.getAttribute('aria-checked')).toBe('true');
     expect(idItem.getAttribute('aria-checked')).toBe('false');
 
@@ -48,6 +55,8 @@ describe('Navbar language dropdown', () => {
     expect(document.activeElement).toBe(idItem);
     fireEvent.keyDown(window, { key: 'ArrowDown' });
     expect(document.activeElement).toBe(enItem);
+    fireEvent.keyDown(window, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(ruItem);
 
     fireEvent.click(idItem);
     expect(document.documentElement.lang).toBe('id');
@@ -57,7 +66,7 @@ describe('Navbar language dropdown', () => {
     fireEvent.click(trigger);
     const updatedMenu = screen.getByTestId('language-menu-list');
     const updatedIdItem = within(updatedMenu).getByRole('menuitemradio', {
-      name: /ID/i,
+      name: /^ID\b/i,
     });
     expect(updatedIdItem.getAttribute('aria-checked')).toBe('true');
   });

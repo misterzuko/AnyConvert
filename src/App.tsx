@@ -174,10 +174,12 @@ function LandingWorkspace() {
   const firstSpaceIdx = t.hero.tagline.indexOf(' ');
   const heroFirstWord =
     firstSpaceIdx === -1
-      ? t.hero.tagline
+      ? t.hero.tagline.slice(0, 1)
       : t.hero.tagline.slice(0, firstSpaceIdx);
   const heroRestTagline =
-    firstSpaceIdx === -1 ? '' : t.hero.tagline.slice(firstSpaceIdx);
+    firstSpaceIdx === -1
+      ? t.hero.tagline.slice(1)
+      : t.hero.tagline.slice(firstSpaceIdx);
 
   return (
     <div id="top" className="light-clay-backdrop relative flex min-h-screen supports-[height:100dvh]:min-h-dvh flex-col">

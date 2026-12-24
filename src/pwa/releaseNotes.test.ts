@@ -37,6 +37,33 @@ describe('releaseNotes', () => {
     });
   });
 
+  it('parses highlights for all supported locales', () => {
+    const parsed = parseReleaseNotes({
+      version: '1.0.1',
+      highlights: {
+        en: ['EN note'],
+        id: ['ID note'],
+        ru: ['RU note'],
+        hi: ['HI note'],
+        fil: ['FIL note'],
+        zh: ['ZH note'],
+        ja: ['JA note'],
+        de: ['DE note'],
+      },
+    });
+
+    expect(parsed?.highlights).toEqual({
+      en: ['EN note'],
+      id: ['ID note'],
+      ru: ['RU note'],
+      hi: ['HI note'],
+      fil: ['FIL note'],
+      zh: ['ZH note'],
+      ja: ['JA note'],
+      de: ['DE note'],
+    });
+  });
+
   it('returns null for invalid release notes payloads', () => {
     expect(parseReleaseNotes(null)).toBeNull();
     expect(parseReleaseNotes({})).toBeNull();

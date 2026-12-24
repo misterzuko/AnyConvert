@@ -460,4 +460,75 @@ describe('offlineCache', () => {
       }
     }
   });
+
+  it('aborts hanging asset requests on timeout so prefetch progresses instead of stalling at 0%', async () => {
+    vi.useFakeTimers();
+    const stores = new Map<string, Map<string, Response>>();
+    Object.defineProperty(window, 'caches', {
+      configurable: true,
+      value: {
+        open: vi.fn(async (cacheName: string) => {
+          let bucket = stores.get(cacheName);
+          if (!bucket) {
+            bucket = new Map();
+            stores.set(cacheName, bucket);
+          }
+          return {
+            match: vi.fn(async (url: string) => bucket.get(url)),
+            put: vi.fn(async (url: string, res: Response) => {
+              bucket.set(url, res);
+            }),
+          };
+        }),
+      },
+    });
+
+    globalThis.fetch = vi.fn(
+      (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input);
+        if (url === '/offline-manifest.json') {
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                version: 'v-timeout',
+                assets: ['/assets/stalled.js'],
+              }),
+              { status: 200, headers: { 'content-type': 'application/json' } },
+            ),
+          );
+        }
+        return new Promise<Response>((_resolve, reject) => {
+          init?.signal?.addEventListener('abort', () => {
+            reject(new DOMException('Aborted', 'AbortError'));
+          });
+        });
+      },
+    ) as unknown as typeof fetch;
+
+    const progressEvents: Array<{ completed: number; total: number }> = [];
+    try {
+      const promise = prefetchAllOfflineAssets({
+        concurrency: 1,
+        onProgress: (p) => progressEvents.push(p),
+      });
+
+      await vi.advanceTimersByTimeAsync(15_000);
+      await vi.advanceTimersByTimeAsync(15_000);
+
+      const summary = await promise;
+      expect(summary).toEqual({
+        total: 1,
+        cached: 0,
+        downloaded: 0,
+        failed: 1,
+        version: 'v-timeout',
+      });
+      expect(progressEvents).toEqual([
+        { completed: 0, total: 1 },
+        { completed: 1, total: 1 },
+      ]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

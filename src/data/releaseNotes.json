@@ -1,12 +1,46 @@
 {
-  "version": "1.0.0",
-  "releaseDate": "2026-12-21",
+  "version": "1.0.1",
+  "releaseDate": "2026-12-24",
   "highlights": {
     "en": [
-      "Added Android TWA & Play Store packaging configuration."
+      "Disabled browser auto-translation to prevent broken headlines and truncated UI labels.",
+      "Fixed inconsistent converter label from \"PDF to DOCS\" to \"PDF to DOCX\".",
+      "Changed offline caching toast title to \"Downloading Resource\" across all languages and added per-request timeouts to prevent stalls at 0%."
     ],
     "id": [
-      "Menambahkan konfigurasi packaging Android TWA & Play Store."
+      "Menonaktifkan terjemahan otomatis browser agar judul dan label UI tidak rusak atau terpotong.",
+      "Memperbaiki label konverter dari \"PDF to DOCS\" menjadi \"PDF to DOCX\".",
+      "Mengubah judul toast unduhan offline menjadi \"Mengunduh Resource\" di semua bahasa dan menambahkan timeout per-request agar progres tidak macet di 0%."
+    ],
+    "ru": [
+      "Отключён автоперевод браузера, чтобы заголовки и подписи интерфейса не ломались и не обрезались.",
+      "Исправлена подпись конвертера с \"PDF to DOCS\" на \"PDF to DOCX\".",
+      "Заголовок уведомления офлайн-загрузки изменён на «Загрузка ресурсов» во всех языках и добавлен таймаут для запросов, чтобы прогресс не зависал на 0%."
+    ],
+    "hi": [
+      "शीर्षक और UI लेबल टूटने या कटने से रोकने के लिए ब्राउज़र का ऑटो-अनुवाद बंद किया गया।",
+      "कन्वर्टर लेबल को \"PDF to DOCS\" से बदलकर \"PDF to DOCX\" किया गया।",
+      "सभी भाषाओं में ऑफ़लाइन डाउनलोड टोस्ट का शीर्षक \"संसाधन डाउनलोड हो रहे हैं\" किया गया और 0% पर अटकने से रोकने के लिए प्रति-अनुरोध टाइमआउट जोड़ा गया।"
+    ],
+    "fil": [
+      "Pinatay ang auto-translate ng browser upang maiwasan ang sirang headline at naputol na label sa UI.",
+      "Inayos ang label ng converter mula \"PDF to DOCS\" patungong \"PDF to DOCX\".",
+      "Pinalitan ang pamagat ng offline caching toast sa \"Nagda-download ng Resource\" sa lahat ng wika at nagdagdag ng per-request timeout upang hindi ma-stuck sa 0%."
+    ],
+    "zh": [
+      "禁用浏览器自动翻译，避免标题错乱和界面标签被截断。",
+      "将转换器标签从 \"PDF to DOCS\" 统一修正为 \"PDF to DOCX\"。",
+      "将所有语言的离线缓存提示标题更改为“正在下载资源”，并增加单次请求超时以防止进度卡在 0%。"
+    ],
+    "ja": [
+      "見出しの崩れやUIラベルの途切れを防ぐため、ブラウザの自動翻訳を無効化しました。",
+      "コンバーターのラベルを「PDF to DOCS」から「PDF to DOCX」に修正しました。",
+      "全言語でオフライン読み込み通知のタイトルを「リソースをダウンロード中」に変更し、0%で止まるのを防ぐためリクエストごとのタイムアウトを追加しました。"
+    ],
+    "de": [
+      "Automatische Browser-Übersetzung deaktiviert, um fehlerhafte Überschriften und abgeschnittene UI-Labels zu verhindern.",
+      "Inkonsistentes Konverter-Label von \"PDF to DOCS\" auf \"PDF to DOCX\" korrigiert.",
+      "Titel des Offline-Download-Toasts in allen Sprachen auf „Ressourcen werden heruntergeladen“ geändert und Timeouts pro Anfrage hinzugefügt, damit der Fortschritt nicht bei 0 % hängen bleibt."
     ]
   }
 }

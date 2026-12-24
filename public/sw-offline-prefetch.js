@@ -55,18 +55,35 @@ async function broadcastToClients(message) {
   }
 }
 
+const FETCH_TIMEOUT_MS = 15_000;
+
+async function fetchWithTimeout(url, init) {
+  if (typeof AbortController !== 'function') {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchWithRetry(url) {
   try {
-    const first = await fetch(url, { credentials: 'same-origin' });
+    const first = await fetchWithTimeout(url, { credentials: 'same-origin' });
     if (isValidSwAssetResponse(first)) {
       return first;
     }
   } catch {
-    // Retry once below for transient network drops.
+    // Retry once below for transient network drops or timeouts.
   }
 
   try {
-    const retry = await fetch(url, {
+    const retry = await fetchWithTimeout(url, {
       credentials: 'same-origin',
       cache: 'reload',
     });

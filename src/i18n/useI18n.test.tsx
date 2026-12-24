@@ -106,3 +106,88 @@ describe('useI18n', () => {
     expect(document.documentElement.lang).toBe('id');
   });
 });
+import { de } from './de';
+import { en } from './en';
+import { fil } from './fil';
+import { hi } from './hi';
+import { id } from './id';
+import { ja } from './ja';
+import { ru } from './ru';
+import { zh } from './zh';
+import type { Locale, TranslationDictionary } from './types';
+
+function collectLeafEntries(
+  obj: Record<string, unknown>,
+  prefix = '',
+): Array<[string, string]> {
+  const entries: Array<[string, string]> = [];
+  for (const [key, value] of Object.entries(obj)) {
+    const path = prefix ? `${prefix}.${key}` : key;
+    if (typeof value === 'string') {
+      entries.push([path, value]);
+    } else if (value && typeof value === 'object') {
+      entries.push(...collectLeafEntries(value as Record<string, unknown>, path));
+    }
+  }
+  return entries;
+}
+
+function extractPlaceholders(text: string): string[] {
+  return [...text.matchAll(/\{[a-zA-Z0-9_]+\}/g)].map((m) => m[0]).sort();
+}
+
+const ALL_DICTS: Record<Locale, TranslationDictionary> = {
+  en,
+  id,
+  ru,
+  hi,
+  fil,
+  zh,
+  ja,
+  de,
+};
+
+describe('useI18n new locales', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+    document.documentElement.lang = '';
+  });
+
+  it('restores all supported locales from localStorage and syncs document lang', () => {
+    const locales: Locale[] = ['en', 'id', 'ru', 'hi', 'fil', 'zh', 'ja', 'de'];
+    for (const code of locales) {
+      window.localStorage.setItem(LOCALE_STORAGE_KEY, code);
+      const { unmount } = render(
+        <I18nProvider>
+          <LocaleProbe />
+        </I18nProvider>,
+      );
+
+      expect(screen.getByTestId('locale').textContent).toBe(code);
+      expect(screen.getByTestId('tagline').textContent).toBe(
+        ALL_DICTS[code].hero.tagline,
+      );
+      expect(document.documentElement.lang).toBe(code);
+      unmount();
+    }
+  });
+
+  it('keeps non-empty strings and exact placeholder parity with en across all dictionaries', () => {
+    const enEntries = new Map(
+      collectLeafEntries(en as unknown as Record<string, unknown>),
+    );
+
+    for (const [code, dict] of Object.entries(ALL_DICTS)) {
+      const entries = collectLeafEntries(dict as unknown as Record<string, unknown>);
+      expect(entries.length).toBe(enEntries.size);
+
+      for (const [path, value] of entries) {
+        expect(value.trim().length, `${code}:${path} should be non-empty`).toBeGreaterThan(0);
+        const expected = extractPlaceholders(enEntries.get(path) ?? '');
+        const actual = extractPlaceholders(value);
+        expect(actual, `${code}:${path} placeholder mismatch`).toEqual(expected);
+      }
+    }
+  });
+});

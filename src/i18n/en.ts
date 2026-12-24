@@ -90,7 +90,6 @@ export const en: TranslationDictionary = {
     resetAction: 'Reset',
   },
   modal: {
-    comingSoonNote: 'Local browser conversion — coming soon.',
     closeAriaLabel: 'Close dialog',
     dismissButton: 'Close',
     loadingConverter: 'Loading converter...',
@@ -284,6 +283,7 @@ export const en: TranslationDictionary = {
     updateOfflineErrorMessage:
       'You are currently offline. Reconnect to the internet and try again.',
     installTitle: 'Install AnyConvert',
+    downloadingResourcesTitle: 'Downloading Resource',
     installSubtitle: 'Install as an app for instant launch & 100% offline use.',
     installSubtitleCaching: 'Downloading all offline resources automatically...',
     installSubtitleReady: 'All offline resources saved · Ready without internet.',

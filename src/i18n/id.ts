@@ -90,7 +90,6 @@ export const id: TranslationDictionary = {
     resetAction: 'Reset',
   },
   modal: {
-    comingSoonNote: 'Konversi lokal di browser — segera hadir.',
     closeAriaLabel: 'Tutup dialog',
     dismissButton: 'Tutup',
     loadingConverter: 'Memuat konverter...',
@@ -285,6 +284,7 @@ export const id: TranslationDictionary = {
     updateOfflineErrorMessage:
       'Anda sedang offline. Hubungkan ke internet lalu coba lagi.',
     installTitle: 'Install Aplikasi AnyConvert',
+    downloadingResourcesTitle: 'Mengunduh Resource',
     installSubtitle: 'Pasang aplikasi untuk akses cepat & konversi full offline.',
     installSubtitleCaching: 'Mengunduh semua resource agar siap full offline...',
     installSubtitleReady: 'Semua resource tersimpan · Siap dipakai full offline.',

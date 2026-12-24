@@ -173,6 +173,8 @@ describe('PwaToast', () => {
     );
 
     expect(screen.getByTestId('pwa-caching-toast')).toBeTruthy();
+    expect(screen.getByText('Mengunduh Resource')).toBeTruthy();
+    expect(screen.queryByText('Install Aplikasi AnyConvert')).toBeNull();
     expect(
       screen.getByText('Mengunduh semua resource agar siap full offline...'),
     ).toBeTruthy();
@@ -189,6 +191,7 @@ describe('PwaToast', () => {
     );
 
     expect(screen.getByTestId('pwa-caching-toast')).toBeTruthy();
+    expect(screen.getByText('Mengunduh Resource')).toBeTruthy();
     expect(screen.getByTestId('pwa-caching-percent').textContent).toBe('50%');
     expect(
       screen.getByText(

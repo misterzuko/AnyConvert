@@ -363,7 +363,7 @@ export const CONVERTERS: readonly ConverterItem[] = [
     category: 'pdf',
     sourceFormat: 'pdf',
     targetFormat: 'docx',
-    label: 'PDF to DOCS',
+    label: 'PDF to DOCX',
     status: 'available',
     searchKeywords: ['docx', 'docs', 'word'],
     engineModule: 'module/pdf/to_docs',

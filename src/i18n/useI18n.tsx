@@ -1,8 +1,14 @@
 import { createContext } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useState } from 'preact/hooks';
+import { de } from './de';
 import { en } from './en';
+import { fil } from './fil';
+import { hi } from './hi';
 import { id } from './id';
+import { ja } from './ja';
+import { ru } from './ru';
+import { zh } from './zh';
 import type { Locale, TranslationDictionary } from './types';
 
 export const LOCALE_STORAGE_KEY = 'anyconvert.locale';
@@ -10,10 +16,18 @@ export const LOCALE_STORAGE_KEY = 'anyconvert.locale';
 const DICTIONARIES: Record<Locale, TranslationDictionary> = {
   en,
   id,
+  ru,
+  hi,
+  fil,
+  zh,
+  ja,
+  de,
 };
 
 export function isSupportedLocale(value: unknown): value is Locale {
-  return value === 'en' || value === 'id';
+  return (
+    typeof value === 'string' && Object.prototype.hasOwnProperty.call(DICTIONARIES, value)
+  );
 }
 
 export function readStoredLocale(): Locale {

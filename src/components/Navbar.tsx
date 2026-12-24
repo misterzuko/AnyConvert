@@ -1,7 +1,13 @@
 import { Download, Languages } from 'lucide-preact';
 import { useEffect, useRef, useState } from 'preact/hooks';
+import deFlag from '../img/flags/de.svg';
 import enFlag from '../img/flags/en.svg';
+import filFlag from '../img/flags/fil.svg';
+import hiFlag from '../img/flags/hi.svg';
 import idFlag from '../img/flags/id.svg';
+import jaFlag from '../img/flags/ja.svg';
+import ruFlag from '../img/flags/ru.svg';
+import zhFlag from '../img/flags/zh.svg';
 import anyConvertLogoAvif from '../img/optimized/AnyConvert-Clay-crop.avif';
 import anyConvertLogo from '../img/optimized/AnyConvert-Clay-crop.webp';
 import type { Locale } from '../i18n/types';
@@ -21,6 +27,12 @@ const LOCALES: readonly {
 }[] = [
   { code: 'id', shortLabel: 'ID', nativeName: 'Bahasa Indonesia', flagSrc: idFlag },
   { code: 'en', shortLabel: 'EN', nativeName: 'English', flagSrc: enFlag },
+  { code: 'ru', shortLabel: 'RU', nativeName: 'Русский', flagSrc: ruFlag },
+  { code: 'hi', shortLabel: 'HI', nativeName: 'हिन्दी', flagSrc: hiFlag },
+  { code: 'fil', shortLabel: 'FIL', nativeName: 'Filipino', flagSrc: filFlag },
+  { code: 'zh', shortLabel: 'ZH', nativeName: '简体中文', flagSrc: zhFlag },
+  { code: 'ja', shortLabel: 'JA', nativeName: '日本語', flagSrc: jaFlag },
+  { code: 'de', shortLabel: 'DE', nativeName: 'Deutsch', flagSrc: deFlag },
 ];
 
 export function Navbar({
@@ -151,7 +163,7 @@ export function Navbar({
                 role="menu"
                 data-testid="language-menu-list"
                 aria-label={t.controls.languageSwitcherLabel}
-                className="clay-modal-enter absolute top-full right-0 z-40 mt-1.5 flex origin-top-right flex-col gap-1.5 rounded-full border border-white/85 bg-[#f8fbff]/95 p-1.5 shadow-[0_6px_18px_rgba(139,161,189,0.24)] sm:border-white/75 sm:bg-[#f8fbff]/60 sm:shadow-[0_10px_28px_rgba(139,161,189,0.22),inset_0_2px_4px_rgba(255,255,255,0.75)] sm:backdrop-blur-md"
+                className="clay-modal-enter absolute top-full right-0 z-40 mt-1.5 grid w-max origin-top-right grid-cols-2 gap-1.5 rounded-3xl border border-white/85 bg-[#f8fbff]/95 p-1.5 shadow-[0_6px_18px_rgba(139,161,189,0.24)] sm:border-white/75 sm:bg-[#f8fbff]/60 sm:shadow-[0_10px_28px_rgba(139,161,189,0.22),inset_0_2px_4px_rgba(255,255,255,0.75)] sm:backdrop-blur-md"
               >
                 {LOCALES.map(({ code, shortLabel, nativeName, flagSrc }, index) => {
                   const isActive = locale === code;

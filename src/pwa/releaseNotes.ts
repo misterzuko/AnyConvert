@@ -1,10 +1,12 @@
+import type { Locale } from '../i18n/types';
+
 export interface ReleaseNotes {
   version: string;
   releaseDate?: string;
   highlights: {
     en: string[];
     id: string[];
-  };
+  } & Partial<Record<Locale, string[]>>;
 }
 
 export const RELEASE_NOTES_URL = '/release-notes.json';
@@ -38,6 +40,15 @@ function sanitizeStringList(value: unknown): string[] {
     .filter((item) => item.length > 0);
 }
 
+const OPTIONAL_HIGHLIGHT_LOCALES: readonly Locale[] = [
+  'ru',
+  'hi',
+  'fil',
+  'zh',
+  'ja',
+  'de',
+];
+
 /**
  * Validates and normalizes parsed JSON from `/release-notes.json`.
  */
@@ -58,13 +69,22 @@ export function parseReleaseNotes(data: unknown): ReleaseNotes | null {
       ? record.releaseDate.trim()
       : undefined;
 
+  const highlights: ReleaseNotes['highlights'] = {
+    en: sanitizeStringList(highlightsObj.en),
+    id: sanitizeStringList(highlightsObj.id),
+  };
+
+  for (const code of OPTIONAL_HIGHLIGHT_LOCALES) {
+    const list = sanitizeStringList(highlightsObj[code]);
+    if (list.length > 0) {
+      highlights[code] = list;
+    }
+  }
+
   return {
     version,
     ...(releaseDate ? { releaseDate } : {}),
-    highlights: {
-      en: sanitizeStringList(highlightsObj.en),
-      id: sanitizeStringList(highlightsObj.id),
-    },
+    highlights,
   };
 }
 

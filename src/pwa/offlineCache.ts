@@ -36,6 +36,7 @@ const IMAGE_PATTERN = /\/assets\/.*\.(?:avif|webp|svg|png)$/i;
 
 const SW_ACK_TIMEOUT_MS = 800;
 const SW_IDLE_TIMEOUT_MS = 30_000;
+const FETCH_TIMEOUT_MS = 15_000;
 
 let inflightPrefetch: Promise<OfflinePrefetchSummary> | null = null;
 const progressListeners = new Set<(progress: OfflinePrefetchProgress) => void>();
@@ -248,14 +249,34 @@ async function tryServiceWorkerPrefetch(
   });
 }
 
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+): Promise<Response> {
+  if (typeof AbortController !== 'function') {
+    return fetch(url, init);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => {
+    controller.abort();
+  }, FETCH_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function fetchAssetWithRetry(assetUrl: string): Promise<Response | null> {
   try {
-    const first = await fetch(assetUrl, { credentials: 'same-origin' });
+    const first = await fetchWithTimeout(assetUrl, {
+      credentials: 'same-origin',
+    });
     if (isValidAssetResponse(first)) {
       return first;
     }
   } catch {
-    // Retry once below for transient network errors.
+    // Retry once below for transient network errors or timeouts.
   }
 
   if (typeof navigator !== 'undefined' && navigator.onLine === false) {
@@ -263,7 +284,7 @@ async function fetchAssetWithRetry(assetUrl: string): Promise<Response | null> {
   }
 
   try {
-    const retry = await fetch(assetUrl, {
+    const retry = await fetchWithTimeout(assetUrl, {
       credentials: 'same-origin',
       cache: 'reload',
     });

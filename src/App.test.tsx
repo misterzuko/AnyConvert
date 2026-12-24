@@ -14,7 +14,7 @@ describe('AnyConvert App integration', () => {
     render(<App />);
 
     fireEvent.click(screen.getByRole('button', { name: /^PDF$/i }));
-    expect(screen.getByText('PDF to DOCS')).toBeTruthy();
+    expect(screen.getByText('PDF to DOCX')).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('language-menu-button'));
     fireEvent.click(screen.getByRole('menuitemradio', { name: /ID/i }));
@@ -22,13 +22,13 @@ describe('AnyConvert App integration', () => {
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
       'Aplikasi Ini Milik Anda, Konverter Pribadimu',
     );
-    expect(screen.getByText('PDF to DOCS')).toBeTruthy();
+    expect(screen.getByText('PDF to DOCX')).toBeTruthy();
 
-    const cardButton = screen.getByRole('button', { name: /PDF to DOCS/i });
+    const cardButton = screen.getByRole('button', { name: /PDF to DOCX/i });
     fireEvent.click(cardButton);
 
     const dialog = screen.getByTestId('converter-modal');
-    expect(within(dialog).getByText('PDF to DOCS')).toBeTruthy();
+    expect(within(dialog).getByText('PDF to DOCX')).toBeTruthy();
     expect(
       await within(dialog).findByTestId('upload-file-button', {}, { timeout: 5000 }),
     ).toBeTruthy();

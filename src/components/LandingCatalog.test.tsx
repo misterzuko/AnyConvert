@@ -36,7 +36,7 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.getByText(/100% Client-Side/)).toBeTruthy();
 
     const footer = screen.getByRole('contentinfo');
-    expect(footer.textContent).toContain('V 1.0.0');
+    expect(footer.textContent).toContain('V 1.0.1');
     expect(footer.textContent).not.toContain('AnyConvert');
     const githubLink = screen.getByRole('link', { name: /GitHub/i });
     expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');
@@ -65,7 +65,7 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.getByTestId('converter-results-grid')).toBeTruthy();
     expect(screen.getByText('PDF to JPG')).toBeTruthy();
     expect(screen.getByText('PDF to PNG')).toBeTruthy();
-    expect(screen.getByText('PDF to DOCS')).toBeTruthy();
+    expect(screen.getByText('PDF to DOCX')).toBeTruthy();
     expect(screen.getByText('PDF to MD')).toBeTruthy();
     expect(screen.queryByText('DOCX to PDF')).toBeNull();
 

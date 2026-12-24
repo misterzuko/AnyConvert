@@ -80,7 +80,6 @@ export function ToolPreviewModal({ item, triggerEl, onClose }: ToolPreviewModalP
         role="dialog"
         aria-modal="true"
         aria-labelledby="tool-preview-title"
-        aria-describedby="tool-preview-note"
         className="clay-surface relative w-full max-w-sm p-6 text-center"
       >
         <button
@@ -109,10 +108,6 @@ export function ToolPreviewModal({ item, triggerEl, onClose }: ToolPreviewModalP
         <span className="mt-2 inline-block rounded-full border border-blue-200 bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
           {item.status === 'available' ? t.status.available : t.status.comingSoon}
         </span>
-
-        <p id="tool-preview-note" className="mt-3 text-sm text-slate-600">
-          {t.modal.comingSoonNote}
-        </p>
 
         <button
           ref={dismissBtnRef}

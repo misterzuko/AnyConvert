@@ -1,4 +1,4 @@
-export type Locale = 'en' | 'id';
+export type Locale = 'en' | 'id' | 'ru' | 'hi' | 'fil' | 'zh' | 'ja' | 'de';
 
 export type SourceCategory =
   | 'pdf'
@@ -145,7 +145,6 @@ export interface TranslationDictionary {
     resetAction: string;
   };
   modal: {
-    comingSoonNote: string;
     closeAriaLabel: string;
     dismissButton: string;
     loadingConverter: string;
@@ -324,6 +323,7 @@ export interface TranslationDictionary {
     updateErrorMessage: string;
     updateOfflineErrorMessage: string;
     installTitle: string;
+    downloadingResourcesTitle: string;
     installSubtitle: string;
     installSubtitleCaching: string;
     installSubtitleReady: string;
