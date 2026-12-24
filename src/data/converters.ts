@@ -42,6 +42,22 @@ import xlsxLogoAvif from '../img/optimized/logo_ext/xlsx-Clay.avif';
 import xlsxLogo from '../img/optimized/logo_ext/xlsx-Clay.webp';
 import zipLogoAvif from '../img/optimized/logo_ext/zip-Clay.avif';
 import zipLogo from '../img/optimized/logo_ext/zip-Clay.webp';
+import sevenzLogoAvif from '../img/optimized/logo_ext/7z-Clay.avif';
+import sevenzLogo from '../img/optimized/logo_ext/7z-Clay.webp';
+import epubLogoAvif from '../img/optimized/logo_ext/epub-Clay.avif';
+import epubLogo from '../img/optimized/logo_ext/epub-Clay.webp';
+import flacLogoAvif from '../img/optimized/logo_ext/flac-Clay.avif';
+import flacLogo from '../img/optimized/logo_ext/flac-Clay.webp';
+import jsonLogoAvif from '../img/optimized/logo_ext/json-Clay.avif';
+import jsonLogo from '../img/optimized/logo_ext/json-Clay.webp';
+import m4aLogoAvif from '../img/optimized/logo_ext/m4a-Clay.avif';
+import m4aLogo from '../img/optimized/logo_ext/m4a-Clay.webp';
+import oggLogoAvif from '../img/optimized/logo_ext/ogg-Clay.avif';
+import oggLogo from '../img/optimized/logo_ext/ogg-Clay.webp';
+import xmlLogoAvif from '../img/optimized/logo_ext/xml-Clay.avif';
+import xmlLogo from '../img/optimized/logo_ext/xml-Clay.webp';
+import yamlLogoAvif from '../img/optimized/logo_ext/yaml-Clay.avif';
+import yamlLogo from '../img/optimized/logo_ext/yaml-Clay.webp';
 import type {
   ConverterToolId,
   FileFormat,
@@ -237,6 +253,70 @@ export const EXTENSION_ASSETS: Record<FileFormat, ExtensionAsset> = {
     bg: 'var(--ext-tar-bg)',
     border: 'var(--ext-tar-border)',
   },
+  '7z': {
+    src: sevenzLogo,
+    avifSrc: sevenzLogoAvif,
+    label: '7Z',
+    fg: 'var(--ext-7z-fg)',
+    bg: 'var(--ext-7z-bg)',
+    border: 'var(--ext-7z-border)',
+  },
+  json: {
+    src: jsonLogo,
+    avifSrc: jsonLogoAvif,
+    label: 'JSON',
+    fg: 'var(--ext-json-fg)',
+    bg: 'var(--ext-json-bg)',
+    border: 'var(--ext-json-border)',
+  },
+  yaml: {
+    src: yamlLogo,
+    avifSrc: yamlLogoAvif,
+    label: 'YAML',
+    fg: 'var(--ext-yaml-fg)',
+    bg: 'var(--ext-yaml-bg)',
+    border: 'var(--ext-yaml-border)',
+  },
+  xml: {
+    src: xmlLogo,
+    avifSrc: xmlLogoAvif,
+    label: 'XML',
+    fg: 'var(--ext-xml-fg)',
+    bg: 'var(--ext-xml-bg)',
+    border: 'var(--ext-xml-border)',
+  },
+  epub: {
+    src: epubLogo,
+    avifSrc: epubLogoAvif,
+    label: 'EPUB',
+    fg: 'var(--ext-epub-fg)',
+    bg: 'var(--ext-epub-bg)',
+    border: 'var(--ext-epub-border)',
+  },
+  m4a: {
+    src: m4aLogo,
+    avifSrc: m4aLogoAvif,
+    label: 'M4A',
+    fg: 'var(--ext-m4a-fg)',
+    bg: 'var(--ext-m4a-bg)',
+    border: 'var(--ext-m4a-border)',
+  },
+  flac: {
+    src: flacLogo,
+    avifSrc: flacLogoAvif,
+    label: 'FLAC',
+    fg: 'var(--ext-flac-fg)',
+    bg: 'var(--ext-flac-bg)',
+    border: 'var(--ext-flac-border)',
+  },
+  ogg: {
+    src: oggLogo,
+    avifSrc: oggLogoAvif,
+    label: 'OGG',
+    fg: 'var(--ext-ogg-fg)',
+    bg: 'var(--ext-ogg-bg)',
+    border: 'var(--ext-ogg-border)',
+  },
 };
 
 export interface ConverterItem {
@@ -254,6 +334,7 @@ export const MAX_VISIBLE_FILE_TYPES = 4;
 
 export type SourceCategoryGroupId =
   | 'documents'
+  | 'configuration'
   | 'images'
   | 'media'
   | 'archives';
@@ -266,7 +347,11 @@ export interface SourceCategoryGroup {
 export const SOURCE_FILE_TYPE_GROUPS: readonly SourceCategoryGroup[] = [
   {
     id: 'documents',
-    formats: ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv'],
+    formats: ['pdf', 'docx', 'xlsx', 'pptx', 'md', 'txt', 'csv', 'epub'],
+  },
+  {
+    id: 'configuration',
+    formats: ['json', 'yaml', 'xml'],
   },
   {
     id: 'images',
@@ -274,11 +359,11 @@ export const SOURCE_FILE_TYPE_GROUPS: readonly SourceCategoryGroup[] = [
   },
   {
     id: 'media',
-    formats: ['mp3', 'mp4', 'wav'],
+    formats: ['mp3', 'mp4', 'wav', 'm4a', 'flac', 'ogg'],
   },
   {
     id: 'archives',
-    formats: ['zip', 'rar', 'tar'],
+    formats: ['zip', 'rar', 'tar', '7z'],
   },
 ];
 
@@ -297,13 +382,21 @@ export const ALL_SOURCE_FILE_TYPES: readonly SourceCategory[] = [
   'md',
   'txt',
   'csv',
+  'epub',
+  'json',
+  'yaml',
+  'xml',
   'svg',
   'mp3',
   'mp4',
   'wav',
+  'm4a',
+  'flac',
+  'ogg',
   'zip',
   'rar',
   'tar',
+  '7z',
 ];
 
 export const SOURCE_FILE_TYPES: readonly SourceCategory[] = [
@@ -987,5 +1080,235 @@ export const CONVERTERS: readonly ConverterItem[] = [
     status: 'available',
     searchKeywords: ['archive', 'compress', 'tarball'],
     engineModule: 'module/archive/tar_to_rar',
+  },
+  {
+    id: '7z-to-zip',
+    category: '7z',
+    sourceFormat: '7z',
+    targetFormat: 'zip',
+    label: '7Z to ZIP',
+    status: 'available',
+    searchKeywords: ['archive', 'compress', 'extract', '7zip'],
+    engineModule: 'module/archive/sevenz_to_zip',
+  },
+  {
+    id: '7z-to-tar',
+    category: '7z',
+    sourceFormat: '7z',
+    targetFormat: 'tar',
+    label: '7Z to TAR',
+    status: 'available',
+    searchKeywords: ['archive', 'compress', 'tarball', '7zip'],
+    engineModule: 'module/archive/sevenz_to_tar',
+  },
+  {
+    id: 'json-to-yaml',
+    category: 'json',
+    sourceFormat: 'json',
+    targetFormat: 'yaml',
+    label: 'JSON to YAML',
+    status: 'available',
+    searchKeywords: ['config', 'configuration', 'yml', 'data'],
+    engineModule: 'module/data/json_to_yaml',
+  },
+  {
+    id: 'json-to-xml',
+    category: 'json',
+    sourceFormat: 'json',
+    targetFormat: 'xml',
+    label: 'JSON to XML',
+    status: 'available',
+    searchKeywords: ['config', 'configuration', 'data', 'markup'],
+    engineModule: 'module/data/json_to_xml',
+  },
+  {
+    id: 'json-to-csv',
+    category: 'json',
+    sourceFormat: 'json',
+    targetFormat: 'csv',
+    label: 'JSON to CSV',
+    status: 'available',
+    searchKeywords: ['data', 'table', 'spreadsheet', 'config'],
+    engineModule: 'module/data/json_to_csv',
+  },
+  {
+    id: 'json-to-xlsx',
+    category: 'json',
+    sourceFormat: 'json',
+    targetFormat: 'xlsx',
+    label: 'JSON to XLSX',
+    status: 'available',
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'data'],
+    engineModule: 'module/data/json_to_xlsx',
+  },
+  {
+    id: 'yaml-to-json',
+    category: 'yaml',
+    sourceFormat: 'yaml',
+    targetFormat: 'json',
+    label: 'YAML to JSON',
+    status: 'available',
+    searchKeywords: ['yml', 'config', 'configuration', 'data'],
+    engineModule: 'module/data/yaml_to_json',
+  },
+  {
+    id: 'xml-to-json',
+    category: 'xml',
+    sourceFormat: 'xml',
+    targetFormat: 'json',
+    label: 'XML to JSON',
+    status: 'available',
+    searchKeywords: ['config', 'configuration', 'data', 'markup'],
+    engineModule: 'module/data/xml_to_json',
+  },
+  {
+    id: 'csv-to-json',
+    category: 'csv',
+    sourceFormat: 'csv',
+    targetFormat: 'json',
+    label: 'CSV to JSON',
+    status: 'available',
+    searchKeywords: ['data', 'table', 'spreadsheet', 'config'],
+    engineModule: 'module/data/csv_to_json',
+  },
+  {
+    id: 'xlsx-to-json',
+    category: 'xlsx',
+    sourceFormat: 'xlsx',
+    targetFormat: 'json',
+    label: 'XLSX to JSON',
+    status: 'available',
+    searchKeywords: ['excel', 'spreadsheet', 'table', 'data'],
+    engineModule: 'module/data/xlsx_to_json',
+  },
+  {
+    id: 'epub-to-pdf',
+    category: 'epub',
+    sourceFormat: 'epub',
+    targetFormat: 'pdf',
+    label: 'EPUB to PDF',
+    status: 'available',
+    searchKeywords: ['ebook', 'book', 'reader', 'document'],
+    engineModule: 'module/epub/epub_to_pdf',
+  },
+  {
+    id: 'epub-to-txt',
+    category: 'epub',
+    sourceFormat: 'epub',
+    targetFormat: 'txt',
+    label: 'EPUB to TXT',
+    status: 'available',
+    searchKeywords: ['ebook', 'book', 'text', 'plain'],
+    engineModule: 'module/epub/epub_to_txt',
+  },
+  {
+    id: 'epub-to-md',
+    category: 'epub',
+    sourceFormat: 'epub',
+    targetFormat: 'md',
+    label: 'EPUB to MD',
+    status: 'available',
+    searchKeywords: ['ebook', 'book', 'markdown'],
+    engineModule: 'module/epub/epub_to_md',
+  },
+  {
+    id: 'md-to-epub',
+    category: 'md',
+    sourceFormat: 'md',
+    targetFormat: 'epub',
+    label: 'MD to EPUB',
+    status: 'available',
+    searchKeywords: ['markdown', 'ebook', 'book'],
+    engineModule: 'module/epub/md_to_epub',
+  },
+  {
+    id: 'txt-to-epub',
+    category: 'txt',
+    sourceFormat: 'txt',
+    targetFormat: 'epub',
+    label: 'TXT to EPUB',
+    status: 'available',
+    searchKeywords: ['text', 'ebook', 'book'],
+    engineModule: 'module/epub/txt_to_epub',
+  },
+  {
+    id: 'mp4-to-wav',
+    category: 'mp4',
+    sourceFormat: 'mp4',
+    targetFormat: 'wav',
+    label: 'MP4 to WAV',
+    status: 'available',
+    searchKeywords: ['video', 'audio', 'extract', 'pcm', 'lossless'],
+    engineModule: 'module/audio/mp4_to_wav',
+  },
+  {
+    id: 'wav-to-flac',
+    category: 'wav',
+    sourceFormat: 'wav',
+    targetFormat: 'flac',
+    label: 'WAV to FLAC',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'lossless', 'compress'],
+    engineModule: 'module/audio/wav_to_flac',
+  },
+  {
+    id: 'm4a-to-mp3',
+    category: 'm4a',
+    sourceFormat: 'm4a',
+    targetFormat: 'mp3',
+    label: 'M4A to MP3',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'aac', 'apple'],
+    engineModule: 'module/audio/m4a_to_mp3',
+  },
+  {
+    id: 'm4a-to-wav',
+    category: 'm4a',
+    sourceFormat: 'm4a',
+    targetFormat: 'wav',
+    label: 'M4A to WAV',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'aac', 'apple', 'pcm'],
+    engineModule: 'module/audio/m4a_to_wav',
+  },
+  {
+    id: 'flac-to-mp3',
+    category: 'flac',
+    sourceFormat: 'flac',
+    targetFormat: 'mp3',
+    label: 'FLAC to MP3',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'lossless', 'compress'],
+    engineModule: 'module/audio/flac_to_mp3',
+  },
+  {
+    id: 'flac-to-wav',
+    category: 'flac',
+    sourceFormat: 'flac',
+    targetFormat: 'wav',
+    label: 'FLAC to WAV',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'lossless', 'pcm'],
+    engineModule: 'module/audio/flac_to_wav',
+  },
+  {
+    id: 'ogg-to-mp3',
+    category: 'ogg',
+    sourceFormat: 'ogg',
+    targetFormat: 'mp3',
+    label: 'OGG to MP3',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'vorbis', 'opus'],
+    engineModule: 'module/audio/ogg_to_mp3',
+  },
+  {
+    id: 'ogg-to-wav',
+    category: 'ogg',
+    sourceFormat: 'ogg',
+    targetFormat: 'wav',
+    label: 'OGG to WAV',
+    status: 'available',
+    searchKeywords: ['audio', 'sound', 'vorbis', 'opus', 'pcm'],
+    engineModule: 'module/audio/ogg_to_wav',
   },
 ];

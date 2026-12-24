@@ -27,14 +27,15 @@ describe('Look More extension checklist & replacement', () => {
     ).toBeNull();
 
     expect(within(dialog).getByText('Documents & Text')).toBeTruthy();
+    expect(within(dialog).getByText('Configuration & Data')).toBeTruthy();
     expect(within(dialog).getByText('Images & Vector')).toBeTruthy();
     expect(within(dialog).getByText('Audio & Video')).toBeTruthy();
     expect(within(dialog).getByText('Archives')).toBeTruthy();
 
     const checkboxes = within(dialog).getAllByRole('checkbox');
-    expect(checkboxes).toHaveLength(21);
+    expect(checkboxes).toHaveLength(29);
 
-    // Initial 4 checked, remaining 17 unchecked
+    // Initial 4 checked, remaining 25 unchecked
     for (const fmt of ['pdf', 'docx', 'jpg', 'png']) {
       const opt = dialog.querySelector(`[data-extension-option="${fmt}"]`);
       expect(opt?.getAttribute('aria-checked')).toBe('true');
@@ -50,13 +51,21 @@ describe('Look More extension checklist & replacement', () => {
       'md',
       'txt',
       'csv',
+      'epub',
+      'json',
+      'yaml',
+      'xml',
       'svg',
       'mp3',
       'mp4',
       'wav',
+      'm4a',
+      'flac',
+      'ogg',
       'zip',
       'rar',
       'tar',
+      '7z',
     ]) {
       const opt = dialog.querySelector(`[data-extension-option="${fmt}"]`);
       expect(opt?.getAttribute('aria-checked')).toBe('false');

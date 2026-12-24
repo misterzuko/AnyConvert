@@ -10,6 +10,8 @@ import {
   getArchiveFormatMeta,
 } from './shared/archiveConverter';
 import { createArchiveConverterView } from './shared/ArchiveConverterView';
+import { convert7zArchive } from './shared/sevenzExtractor';
+import { createSevenzConverterView } from './shared/SevenzConverterView';
 
 export const zipToTarModule: ConverterModule<ArchiveConversionOptions> = {
   id: 'zip-to-tar',
@@ -69,4 +71,26 @@ export const rarToTarModule: ConverterModule<ArchiveConversionOptions> = {
   accept: getArchiveFormatMeta('rar').accept,
   convert: convertRarToTar,
   View: createArchiveConverterView('rar', 'tar'),
+};
+
+export const sevenzToZipModule: ConverterModule = {
+  id: '7z-to-zip',
+  modulePath: 'module/archive/sevenz_to_zip',
+  sourceFormat: '7z',
+  targetFormat: 'zip',
+  accept: '.7z,application/x-7z-compressed',
+  convert: (file, _options, onProgress, signal) =>
+    convert7zArchive(file, 'zip', onProgress, signal),
+  View: createSevenzConverterView('zip'),
+};
+
+export const sevenzToTarModule: ConverterModule = {
+  id: '7z-to-tar',
+  modulePath: 'module/archive/sevenz_to_tar',
+  sourceFormat: '7z',
+  targetFormat: 'tar',
+  accept: '.7z,application/x-7z-compressed',
+  convert: (file, _options, onProgress, signal) =>
+    convert7zArchive(file, 'tar', onProgress, signal),
+  View: createSevenzConverterView('tar'),
 };

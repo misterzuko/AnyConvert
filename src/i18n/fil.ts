@@ -81,6 +81,14 @@ export const fil: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: 'Malapit Na',
@@ -109,6 +117,7 @@ export const fil: TranslationDictionary = {
     doneButton: 'Tapos Na',
     groups: {
       documents: 'Mga Dokumento at Teksto',
+      configuration: 'Configuration at Data',
       images: 'Mga Larawan at Vector',
       media: 'Audio at Video',
       archives: 'Mga Archive',

@@ -342,6 +342,12 @@ export function ConverterShell({
         setErrorState('cancelled');
       },
       onError: (error) => {
+        console.error(
+          `[AnyConvert] Conversion failed (${sourceFormat} -> ${targetFormat}):`,
+          error instanceof ConverterError
+            ? { code: error.code, message: error.message, error }
+            : error,
+        );
         if (error instanceof ConverterError) {
           switch (error.code) {
             case 'INVALID_FILE_TYPE':

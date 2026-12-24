@@ -81,6 +81,14 @@ export const ja: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: '近日公開',
@@ -109,6 +117,7 @@ export const ja: TranslationDictionary = {
     doneButton: '完了',
     groups: {
       documents: 'ドキュメント・テキスト',
+      configuration: '設定・データ',
       images: '画像・ベクター',
       media: '音声・動画',
       archives: 'アーカイブ',

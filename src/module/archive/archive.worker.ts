@@ -14,6 +14,10 @@ import {
   rarBufferToTarBuffer,
   rarBufferToZipBuffer,
 } from './shared/rarExtractor';
+import {
+  sevenzBufferToTarBuffer,
+  sevenzBufferToZipBuffer,
+} from './shared/sevenzExtractor';
 
 export type ArchiveWorkerRequest =
   | { kind: 'zip-to-tar'; buffer: ArrayBuffer }
@@ -27,6 +31,8 @@ export type ArchiveWorkerRequest =
       password?: string;
     }
   | { kind: 'rar-to-tar'; buffer: ArrayBuffer; password?: string }
+  | { kind: '7z-to-zip'; buffer: ArrayBuffer; compressionLevel: number }
+  | { kind: '7z-to-tar'; buffer: ArrayBuffer }
   | {
       kind: 'merge-archives';
       buffers: ArrayBuffer[];
@@ -103,6 +109,22 @@ self.onmessage = async (event: MessageEvent<ArchiveWorkerRequest>) => {
         req.password,
         onProgress,
       );
+      post({ type: 'result', payload: res }, [res.buffer]);
+      return;
+    }
+
+    if (req.kind === '7z-to-zip') {
+      const res = await sevenzBufferToZipBuffer(
+        req.buffer,
+        req.compressionLevel,
+        onProgress,
+      );
+      post({ type: 'result', payload: res }, [res.buffer]);
+      return;
+    }
+
+    if (req.kind === '7z-to-tar') {
+      const res = await sevenzBufferToTarBuffer(req.buffer, onProgress);
       post({ type: 'result', payload: res }, [res.buffer]);
       return;
     }

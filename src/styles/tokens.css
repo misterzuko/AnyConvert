@@ -134,6 +134,38 @@
   --ext-tiff-bg: rgba(77, 124, 15, 0.1);
   --ext-tiff-border: rgba(77, 124, 15, 0.22);
 
+  --ext-json-fg: #ca8a04;
+  --ext-json-bg: rgba(202, 138, 4, 0.1);
+  --ext-json-border: rgba(202, 138, 4, 0.22);
+
+  --ext-yaml-fg: #db2777;
+  --ext-yaml-bg: rgba(219, 39, 119, 0.1);
+  --ext-yaml-border: rgba(219, 39, 119, 0.22);
+
+  --ext-xml-fg: #ea580c;
+  --ext-xml-bg: rgba(234, 88, 12, 0.1);
+  --ext-xml-border: rgba(234, 88, 12, 0.22);
+
+  --ext-epub-fg: #059669;
+  --ext-epub-bg: rgba(5, 150, 105, 0.1);
+  --ext-epub-border: rgba(5, 150, 105, 0.22);
+
+  --ext-7z-fg: #4f46e5;
+  --ext-7z-bg: rgba(79, 70, 229, 0.1);
+  --ext-7z-border: rgba(79, 70, 229, 0.24);
+
+  --ext-m4a-fg: #7c3aed;
+  --ext-m4a-bg: rgba(124, 58, 237, 0.1);
+  --ext-m4a-border: rgba(124, 58, 237, 0.22);
+
+  --ext-flac-fg: #0891b2;
+  --ext-flac-bg: rgba(8, 145, 178, 0.1);
+  --ext-flac-border: rgba(8, 145, 178, 0.22);
+
+  --ext-ogg-fg: #65a30d;
+  --ext-ogg-bg: rgba(101, 163, 13, 0.1);
+  --ext-ogg-border: rgba(101, 163, 13, 0.22);
+
   /* --- Typography Stack (Self-contained, zero CDN) --- */
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,

@@ -36,7 +36,7 @@ describe('Landing page progressive converter disclosure', () => {
     expect(screen.getByText(/100% Client-Side/)).toBeTruthy();
 
     const footer = screen.getByRole('contentinfo');
-    expect(footer.textContent).toContain('V 1.0.1');
+    expect(footer.textContent).toContain('V 1.0.2');
     expect(footer.textContent).not.toContain('AnyConvert');
     const githubLink = screen.getByRole('link', { name: /GitHub/i });
     expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');

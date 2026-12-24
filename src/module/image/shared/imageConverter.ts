@@ -264,18 +264,25 @@ export async function convertRasterImage(
       ? undefined
       : Math.min(1, Math.max(0.1, options.quality ?? 0.92));
 
-  const outputBlob = await canvasToBlob(canvas, targetMeta.mime, clampedQuality);
+  let outputBlob = await canvasToBlob(canvas, targetMeta.mime, clampedQuality);
+
+  if (targetFormat === 'avif' && outputBlob.type !== targetMeta.mime) {
+    if (typeof ctx.getImageData !== 'function') {
+      canvas.width = 0;
+      canvas.height = 0;
+      throw new ConverterError(
+        'CONVERSION_FAILED',
+        'Browser does not support native AVIF encoding',
+      );
+    }
+    const imageData = ctx.getImageData(0, 0, width, height);
+    const { encodeImageDataToAvifBlob } = await import('./avifEncoder');
+    outputBlob = await encodeImageDataToAvifBlob(imageData, clampedQuality ?? 0.85);
+  }
 
   // Release canvas memory
   canvas.width = 0;
   canvas.height = 0;
-
-  if (targetFormat === 'avif' && outputBlob.type !== targetMeta.mime) {
-    throw new ConverterError(
-      'CONVERSION_FAILED',
-      'Browser does not support native AVIF encoding',
-    );
-  }
 
   throwIfAborted(signal);
 

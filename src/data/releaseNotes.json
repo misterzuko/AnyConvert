@@ -1,46 +1,54 @@
 {
-  "version": "1.0.1",
+  "version": "1.0.2",
   "releaseDate": "2026-12-24",
   "highlights": {
     "en": [
-      "Disabled browser auto-translation to prevent broken headlines and truncated UI labels.",
-      "Fixed inconsistent converter label from \"PDF to DOCS\" to \"PDF to DOCX\".",
-      "Changed offline caching toast title to \"Downloading Resource\" across all languages and added per-request timeouts to prevent stalls at 0%."
+      "Added 23 new converters across Configuration & Data (JSON, YAML, XML), E-Book (EPUB), 7Z archive extraction, and Audio (M4A, FLAC, OGG, MP4 to WAV, WAV to FLAC).",
+      "Added the Configuration & Data category group and placed EPUB in Documents, 7Z in Archives, and new audio formats in Media with compressed icons.",
+      "Fixed XML to JSON conversion for $schema tags and BOM/boolean attributes, added 7z-wasm asset loading fix, and added WASM fallback for JPG/PNG to AVIF.",
+      "Added console error logging for conversion failures and expanded the Privacy Policy to all 8 supported languages."
     ],
     "id": [
-      "Menonaktifkan terjemahan otomatis browser agar judul dan label UI tidak rusak atau terpotong.",
-      "Memperbaiki label konverter dari \"PDF to DOCS\" menjadi \"PDF to DOCX\".",
-      "Mengubah judul toast unduhan offline menjadi \"Mengunduh Resource\" di semua bahasa dan menambahkan timeout per-request agar progres tidak macet di 0%."
+      "Menambahkan 23 konverter baru untuk Konfigurasi & Data (JSON, YAML, XML), E-Book (EPUB), ekstraksi arsip 7Z, dan Audio (M4A, FLAC, OGG, MP4 ke WAV, WAV ke FLAC).",
+      "Menambahkan grup kategori Konfigurasi & Data serta menempatkan EPUB di Dokumen, 7Z di Arsip, dan format audio baru di Media dengan ikon terkompresi.",
+      "Memperbaiki konversi XML ke JSON untuk tag $schema dan BOM/atribut boolean, memperbaiki pemuatan WASM 7z, dan menambahkan fallback WASM untuk JPG/PNG ke AVIF.",
+      "Menambahkan log error konversi ke console dan memperluas Kebijakan Privasi ke seluruh 8 bahasa yang didukung."
     ],
     "ru": [
-      "Отключён автоперевод браузера, чтобы заголовки и подписи интерфейса не ломались и не обрезались.",
-      "Исправлена подпись конвертера с \"PDF to DOCS\" на \"PDF to DOCX\".",
-      "Заголовок уведомления офлайн-загрузки изменён на «Загрузка ресурсов» во всех языках и добавлен таймаут для запросов, чтобы прогресс не зависал на 0%."
+      "Добавлено 23 новых конвертера: Конфигурация и данные (JSON, YAML, XML), электронные книги (EPUB), извлечение архивов 7Z и аудио (M4A, FLAC, OGG, MP4 в WAV, WAV в FLAC).",
+      "Добавлена группа «Конфигурация и данные»; EPUB добавлен в «Документы», 7Z в «Архивы», новые аудиоформаты — в «Аудио и видео» со сжатыми иконками.",
+      "Исправлена конвертация XML в JSON для тегов $schema и BOM/булевых атрибутов, исправлена загрузка WASM для 7z и добавлен WASM-fallback для JPG/PNG в AVIF.",
+      "Добавлено логирование ошибок конвертации в консоль и перевод Политики конфиденциальности на все 8 языков."
     ],
     "hi": [
-      "शीर्षक और UI लेबल टूटने या कटने से रोकने के लिए ब्राउज़र का ऑटो-अनुवाद बंद किया गया।",
-      "कन्वर्टर लेबल को \"PDF to DOCS\" से बदलकर \"PDF to DOCX\" किया गया।",
-      "सभी भाषाओं में ऑफ़लाइन डाउनलोड टोस्ट का शीर्षक \"संसाधन डाउनलोड हो रहे हैं\" किया गया और 0% पर अटकने से रोकने के लिए प्रति-अनुरोध टाइमआउट जोड़ा गया।"
+      "कॉन्फ़िगरेशन और डेटा (JSON, YAML, XML), ई-बुक (EPUB), 7Z आर्काइव एक्सट्रैक्शन और ऑडियो (M4A, FLAC, OGG, MP4 से WAV, WAV से FLAC) में 23 नए कन्वर्टर जोड़े गए।",
+      "कॉन्फ़िगरेशन और डेटा समूह जोड़ा गया और संपीड़ित आइकन के साथ EPUB को दस्तावेज़, 7Z को आर्काइव और नए ऑडियो फ़ॉर्मैट को मीडिया में जोड़ा गया।",
+      "$schema टैग और BOM/बूलियन एट्रिब्यूट के लिए XML से JSON कन्वर्ज़न ठीक किया गया, 7z WASM लोडिंग ठीक की गई और JPG/PNG से AVIF के लिए WASM फ़ॉलबैक जोड़ा गया।",
+      "कन्वर्ज़न त्रुटियों के लिए कंसोल लॉगिंग जोड़ी गई और गोपनीयता नीति को सभी 8 भाषाओं में उपलब्ध कराया गया।"
     ],
     "fil": [
-      "Pinatay ang auto-translate ng browser upang maiwasan ang sirang headline at naputol na label sa UI.",
-      "Inayos ang label ng converter mula \"PDF to DOCS\" patungong \"PDF to DOCX\".",
-      "Pinalitan ang pamagat ng offline caching toast sa \"Nagda-download ng Resource\" sa lahat ng wika at nagdagdag ng per-request timeout upang hindi ma-stuck sa 0%."
+      "Nagdagdag ng 23 bagong converter para sa Configuration & Data (JSON, YAML, XML), E-Book (EPUB), 7Z archive extraction, at Audio (M4A, FLAC, OGG, MP4 to WAV, WAV to FLAC).",
+      "Idinagdag ang grupong Configuration & Data at inilagay ang EPUB sa Documents, 7Z sa Archives, at mga bagong audio format sa Media na may naka-compress na icon.",
+      "Inayos ang XML to JSON para sa $schema tags at BOM/boolean attributes, inayos ang pag-load ng 7z WASM, at nagdagdag ng WASM fallback para sa JPG/PNG to AVIF.",
+      "Nagdagdag ng console error logging para sa mga error sa conversion at pinalawak ang Patakaran sa Privacy sa lahat ng 8 wika."
     ],
     "zh": [
-      "禁用浏览器自动翻译，避免标题错乱和界面标签被截断。",
-      "将转换器标签从 \"PDF to DOCS\" 统一修正为 \"PDF to DOCX\"。",
-      "将所有语言的离线缓存提示标题更改为“正在下载资源”，并增加单次请求超时以防止进度卡在 0%。"
+      "新增 23 个转换器，涵盖配置与数据（JSON、YAML、XML）、电子书（EPUB）、7Z 解压以及音频（M4A、FLAC、OGG、MP4 转 WAV、WAV 转 FLAC）。",
+      "新增“配置与数据”分类，并将 EPUB 归入文档、7Z 归入压缩归档、新音频格式归入音频与视频（均配有压缩图标）。",
+      "修复 XML 转 JSON 对 $schema 标签与 BOM/布尔属性的处理，修复 7z WASM 加载问题，并为 JPG/PNG 转 AVIF 添加 WASM 回退编码。",
+      "新增转换错误控制台日志，并将隐私政策扩展至全部 8 种支持语言。"
     ],
     "ja": [
-      "見出しの崩れやUIラベルの途切れを防ぐため、ブラウザの自動翻訳を無効化しました。",
-      "コンバーターのラベルを「PDF to DOCS」から「PDF to DOCX」に修正しました。",
-      "全言語でオフライン読み込み通知のタイトルを「リソースをダウンロード中」に変更し、0%で止まるのを防ぐためリクエストごとのタイムアウトを追加しました。"
+      "設定・データ（JSON、YAML、XML）、電子書籍（EPUB）、7Zアーカイブ展開、オーディオ（M4A、FLAC、OGG、MP4→WAV、WAV→FLAC）の23種類の新コンバーターを追加しました。",
+      "「設定・データ」グループを追加し、EPUBをドキュメント、7Zをアーカイブ、新オーディオ形式をメディアに配置しました（アイコン圧縮済み）。",
+      "$schemaタグやBOM/ブール属性に対するXML→JSON変換を修正し、7z WASM読み込みの修正とJPG/PNG→AVIFのWASMフォールバックを追加しました。",
+      "変換エラーのコンソールログ出力を追加し、プライバシーポリシーを全8言語に対応させました。"
     ],
     "de": [
-      "Automatische Browser-Übersetzung deaktiviert, um fehlerhafte Überschriften und abgeschnittene UI-Labels zu verhindern.",
-      "Inkonsistentes Konverter-Label von \"PDF to DOCS\" auf \"PDF to DOCX\" korrigiert.",
-      "Titel des Offline-Download-Toasts in allen Sprachen auf „Ressourcen werden heruntergeladen“ geändert und Timeouts pro Anfrage hinzugefügt, damit der Fortschritt nicht bei 0 % hängen bleibt."
+      "23 neue Konverter hinzugefügt: Konfiguration & Daten (JSON, YAML, XML), E-Book (EPUB), 7Z-Archivextraktion und Audio (M4A, FLAC, OGG, MP4 zu WAV, WAV zu FLAC).",
+      "Kategorie „Konfiguration & Daten“ hinzugefügt; EPUB unter Dokumente, 7Z unter Archive und neue Audioformate unter Medien mit komprimierten Icons platziert.",
+      "XML-zu-JSON-Konvertierung für $schema-Tags und BOM/boolsche Attribute korrigiert, 7z-WASM-Laden behoben und WASM-Fallback für JPG/PNG zu AVIF ergänzt.",
+      "Konsolen-Fehlerprotokollierung für Konvertierungsfehler hinzugefügt und Datenschutzrichtlinie auf alle 8 Sprachen erweitert."
     ]
   }
 }

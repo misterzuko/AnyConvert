@@ -10,7 +10,7 @@ import {
 } from './converters';
 
 describe('converters registry & Look More category checklist logic', () => {
-  it('defines 4 default displayed file types and 21 total source extensions with optimized logo assets', () => {
+  it('defines 4 default displayed file types and 29 total source extensions with optimized logo assets', () => {
     expect(SOURCE_FILE_TYPES).toEqual(['pdf', 'docx', 'jpg', 'png']);
     expect(ALL_SOURCE_FILE_TYPES).toEqual([
       'pdf',
@@ -27,13 +27,21 @@ describe('converters registry & Look More category checklist logic', () => {
       'md',
       'txt',
       'csv',
+      'epub',
+      'json',
+      'yaml',
+      'xml',
       'svg',
       'mp3',
       'mp4',
       'wav',
+      'm4a',
+      'flac',
+      'ogg',
       'zip',
       'rar',
       'tar',
+      '7z',
     ]);
     expect(MAX_VISIBLE_FILE_TYPES).toBe(4);
 

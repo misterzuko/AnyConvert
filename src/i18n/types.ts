@@ -22,7 +22,15 @@ export type SourceCategory =
   | 'wav'
   | 'zip'
   | 'rar'
-  | 'tar';
+  | 'tar'
+  | '7z'
+  | 'json'
+  | 'yaml'
+  | 'xml'
+  | 'epub'
+  | 'm4a'
+  | 'flac'
+  | 'ogg';
 
 export type FileFormat = SourceCategory;
 
@@ -35,6 +43,7 @@ export type ConverterToolId =
   | 'docx-to-md'
   | 'xlsx-to-csv'
   | 'xlsx-to-pdf'
+  | 'xlsx-to-json'
   | 'pptx-to-pdf'
   | 'pptx-to-jpg'
   | 'pptx-to-png'
@@ -70,11 +79,23 @@ export type ConverterToolId =
   | 'heic-to-webp'
   | 'heic-to-pdf'
   | 'md-to-txt'
+  | 'md-to-epub'
   | 'txt-to-md'
   | 'txt-to-pdf'
   | 'txt-to-docx'
+  | 'txt-to-epub'
   | 'csv-to-pdf'
   | 'csv-to-xlsx'
+  | 'csv-to-json'
+  | 'json-to-csv'
+  | 'json-to-xlsx'
+  | 'json-to-yaml'
+  | 'json-to-xml'
+  | 'yaml-to-json'
+  | 'xml-to-json'
+  | 'epub-to-pdf'
+  | 'epub-to-txt'
+  | 'epub-to-md'
   | 'svg-to-png'
   | 'svg-to-jpg'
   | 'svg-to-webp'
@@ -84,14 +105,24 @@ export type ConverterToolId =
   | 'mp3-to-mp4'
   | 'mp3-to-wav'
   | 'mp4-to-mp3'
+  | 'mp4-to-wav'
   | 'mp4-to-webp'
   | 'wav-to-mp3'
+  | 'wav-to-flac'
+  | 'm4a-to-mp3'
+  | 'm4a-to-wav'
+  | 'flac-to-mp3'
+  | 'flac-to-wav'
+  | 'ogg-to-mp3'
+  | 'ogg-to-wav'
   | 'zip-to-rar'
   | 'zip-to-tar'
   | 'rar-to-zip'
   | 'rar-to-tar'
   | 'tar-to-zip'
-  | 'tar-to-rar';
+  | 'tar-to-rar'
+  | '7z-to-zip'
+  | '7z-to-tar';
 
 export type FrequentShortcutId =
   | 'scanner-pdf'
@@ -162,6 +193,7 @@ export interface TranslationDictionary {
     doneButton: string;
     groups: {
       documents: string;
+      configuration: string;
       images: string;
       media: string;
       archives: string;

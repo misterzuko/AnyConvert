@@ -80,6 +80,14 @@ export const hi: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: 'जल्द आ रहा है',
@@ -108,6 +116,7 @@ export const hi: TranslationDictionary = {
     doneButton: 'हो गया',
     groups: {
       documents: 'दस्तावेज़ और टेक्स्ट',
+      configuration: 'कॉन्फ़िगरेशन और डेटा',
       images: 'इमेज और वेक्टर',
       media: 'ऑडियो और वीडियो',
       archives: 'आर्काइव',

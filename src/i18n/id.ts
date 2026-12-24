@@ -80,6 +80,14 @@ export const id: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: 'Segera Hadir',
@@ -108,6 +116,7 @@ export const id: TranslationDictionary = {
     doneButton: 'Selesai',
     groups: {
       documents: 'Dokumen & Teks',
+      configuration: 'Konfigurasi & Data',
       images: 'Gambar & Vektor',
       media: 'Audio & Video',
       archives: 'Arsip',

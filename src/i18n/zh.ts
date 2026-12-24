@@ -80,6 +80,14 @@ export const zh: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: '即将推出',
@@ -107,6 +115,7 @@ export const zh: TranslationDictionary = {
     doneButton: '完成',
     groups: {
       documents: '文档与文本',
+      configuration: '配置与数据',
       images: '图片与矢量图',
       media: '音频与视频',
       archives: '压缩归档',

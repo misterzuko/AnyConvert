@@ -80,6 +80,14 @@ export const ru: TranslationDictionary = {
     zip: 'ZIP',
     rar: 'RAR',
     tar: 'TAR',
+    '7z': '7Z',
+    json: 'JSON',
+    yaml: 'YAML',
+    xml: 'XML',
+    epub: 'EPUB',
+    m4a: 'M4A',
+    flac: 'FLAC',
+    ogg: 'OGG',
   },
   status: {
     comingSoon: 'Скоро',
@@ -108,6 +116,7 @@ export const ru: TranslationDictionary = {
     doneButton: 'Готово',
     groups: {
       documents: 'Документы и текст',
+      configuration: 'Конфигурация и данные',
       images: 'Изображения и вектор',
       media: 'Аудио и видео',
       archives: 'Архивы',
