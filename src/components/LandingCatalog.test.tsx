@@ -38,6 +38,8 @@ describe('Landing page progressive converter disclosure', () => {
     const footer = screen.getByRole('contentinfo');
     expect(footer.textContent).toContain('V 1.0.2');
     expect(footer.textContent).not.toContain('AnyConvert');
+    expect(footer.querySelectorAll('details')).toHaveLength(0);
+    expect(screen.getByTestId('footer-faq-button').textContent).toBe('FAQ');
     const githubLink = screen.getByRole('link', { name: /GitHub/i });
     expect(githubLink.getAttribute('href')).toBe('https://github.com/misterzuko');
   });

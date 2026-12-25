@@ -6,4 +6,10 @@ import { App } from './App';
 
 initVercelAnalytics();
 
-render(<App />, document.getElementById('app')!);
+const appRoot = document.getElementById('app')!;
+if (appRoot.hasAttribute('data-seo-static')) {
+  appRoot.replaceChildren();
+  appRoot.removeAttribute('data-seo-static');
+}
+
+render(<App />, appRoot);

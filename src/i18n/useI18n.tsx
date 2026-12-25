@@ -1,6 +1,12 @@
 import { createContext } from 'preact';
 import type { ComponentChildren } from 'preact';
 import { useCallback, useContext, useEffect, useState } from 'preact/hooks';
+import { syncSeoHead } from '../seo/domSync';
+import {
+  LOCALE_SEO_META,
+  getLocaleFromPathname,
+  getLocalePath,
+} from '../seo/metadata';
 import { de } from './de';
 import { en } from './en';
 import { fil } from './fil';
@@ -31,6 +37,12 @@ export function isSupportedLocale(value: unknown): value is Locale {
 }
 
 export function readStoredLocale(): Locale {
+  if (typeof window !== 'undefined') {
+    const urlLocale = getLocaleFromPathname(window.location.pathname);
+    if (urlLocale && isSupportedLocale(urlLocale)) {
+      return urlLocale;
+    }
+  }
   try {
     const raw = window.localStorage.getItem(LOCALE_STORAGE_KEY);
     return isSupportedLocale(raw) ? raw : 'en';
@@ -47,6 +59,20 @@ function writeStoredLocale(locale: Locale): void {
   }
 }
 
+function replaceLocaleInUrl(next: Locale): void {
+  if (typeof window === 'undefined' || !window.history?.replaceState) return;
+  const currentPath = window.location.pathname;
+  const isRootOrLocalePath =
+    currentPath === '/' || getLocaleFromPathname(currentPath) !== null;
+  if (!isRootOrLocalePath) return;
+
+  const targetPath = getLocalePath(next);
+  if (currentPath !== targetPath) {
+    const nextUrl = `${targetPath}${window.location.search}${window.location.hash}`;
+    window.history.replaceState(null, '', nextUrl);
+  }
+}
+
 export interface I18nContextValue {
   locale: Locale;
   setLocale: (next: Locale) => void;
@@ -58,22 +84,47 @@ const I18nContext = createContext<I18nContextValue | null>(null);
 export interface I18nProviderProps {
   children: ComponentChildren;
   initialLocale?: Locale;
+  syncUrl?: boolean;
 }
 
-export function I18nProvider({ children, initialLocale }: I18nProviderProps) {
+export function I18nProvider({
+  children,
+  initialLocale,
+  syncUrl = false,
+}: I18nProviderProps) {
   const [locale, setLocaleState] = useState<Locale>(
     () => initialLocale ?? readStoredLocale(),
   );
 
   useEffect(() => {
-    document.documentElement.lang = locale;
+    document.documentElement.lang = LOCALE_SEO_META[locale].htmlLang;
+    syncSeoHead(locale);
   }, [locale]);
 
-  const setLocale = useCallback((next: Locale) => {
-    setLocaleState(next);
-    writeStoredLocale(next);
-    document.documentElement.lang = next;
-  }, []);
+  useEffect(() => {
+    if (!syncUrl || typeof window === 'undefined') return;
+    const handlePopState = () => {
+      const urlLocale = getLocaleFromPathname(window.location.pathname) ?? 'en';
+      if (isSupportedLocale(urlLocale)) {
+        setLocaleState(urlLocale);
+      }
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [syncUrl]);
+
+  const setLocale = useCallback(
+    (next: Locale) => {
+      setLocaleState(next);
+      writeStoredLocale(next);
+      document.documentElement.lang = LOCALE_SEO_META[next].htmlLang;
+      syncSeoHead(next);
+      if (syncUrl) {
+        replaceLocaleInUrl(next);
+      }
+    },
+    [syncUrl],
+  );
 
   return (
     <I18nContext.Provider

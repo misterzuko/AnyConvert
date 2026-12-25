@@ -5,6 +5,7 @@ import { clearConverterModuleCache } from './module/registry';
 
 describe('AnyConvert App integration', () => {
   beforeEach(() => {
+    window.history.replaceState(null, '', '/');
     window.localStorage.clear();
     document.documentElement.lang = '';
     clearConverterModuleCache();

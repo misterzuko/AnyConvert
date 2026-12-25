@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  mkdirSync,
   readdirSync,
   readFileSync,
   statSync,
@@ -12,6 +13,8 @@ import { defineConfig } from 'vitest/config';
 import preact from '@preact/preset-vite';
 import tailwindcss from '@tailwindcss/vite';
 import { VitePWA } from 'vite-plugin-pwa';
+import { SEO_LOCALES } from './src/seo/metadata';
+import { applyLocaleToHtml, generateSitemapXml } from './src/seo/staticPages';
 
 const RUNTIME_ASSET_EXTENSIONS = /\.(?:js|mjs|wasm|avif|webp|svg|png)$/i;
 const PRECACHED_RUNTIME_PATTERNS = [
@@ -101,6 +104,46 @@ function offlineManifestPlugin(): Plugin {
   };
 }
 
+function seoStaticPlugin(): Plugin {
+  let outDir = 'dist';
+
+  return {
+    name: 'anyconvert-seo-static',
+    apply: 'build',
+    configResolved(config) {
+      outDir = path.resolve(config.root, config.build.outDir);
+    },
+    transformIndexHtml(html) {
+      return applyLocaleToHtml(html, 'en');
+    },
+    closeBundle() {
+      const indexPath = path.join(outDir, 'index.html');
+      if (!existsSync(indexPath)) {
+        return;
+      }
+
+      const baseHtml = readFileSync(indexPath, 'utf-8');
+      for (const locale of SEO_LOCALES) {
+        if (locale === 'en') continue;
+        const localeDir = path.join(outDir, locale);
+        mkdirSync(localeDir, { recursive: true });
+        writeFileSync(
+          path.join(localeDir, 'index.html'),
+          applyLocaleToHtml(baseHtml, locale),
+          'utf-8',
+        );
+      }
+
+      const today = new Date().toISOString().slice(0, 10);
+      writeFileSync(
+        path.join(outDir, 'sitemap.xml'),
+        generateSitemapXml(today),
+        'utf-8',
+      );
+    },
+  };
+}
+
 function readPackageVersion(): string {
   try {
     const pkgRaw = readFileSync(path.resolve('package.json'), 'utf-8');
@@ -122,6 +165,7 @@ export default defineConfig({
   plugins: [
     preact(),
     tailwindcss(),
+    seoStaticPlugin(),
     VitePWA({
       registerType: 'prompt',
       includeAssets: [

@@ -3,7 +3,7 @@
 <h1>AnyConvert</h1>
 
 <p>
-  <strong><a href="https://anyconvert.my.id">AnyConvert</a></strong> is a client-side file converter web application that runs <strong>100% locally in your browser</strong>.
+  <strong><a href="https://www.anyconvert.my.id/">AnyConvert</a></strong> is a client-side file converter web application that runs <strong>100% locally in your browser</strong>.
 </p>
 
 </div>

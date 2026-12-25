@@ -3,6 +3,7 @@ import { ComingSoonToast } from './components/ComingSoonToast';
 import { ConnectorOverlay } from './components/ConnectorOverlay';
 import { ConverterGrid } from './components/ConverterGrid';
 import { ConverterModal } from './components/ConverterModal';
+import { FaqModal } from './components/FaqModal';
 import { FileTypeSelector } from './components/FileTypeSelector';
 import { Footer } from './components/Footer';
 import { InstallAppModal } from './components/InstallAppModal';
@@ -84,6 +85,10 @@ function LandingWorkspace() {
     triggerEl: HTMLElement | null;
   }>({ isOpen: false, triggerEl: null });
   const [installModalState, setInstallModalState] = useState<{
+    isOpen: boolean;
+    triggerEl: HTMLElement | null;
+  }>({ isOpen: false, triggerEl: null });
+  const [faqModalState, setFaqModalState] = useState<{
     isOpen: boolean;
     triggerEl: HTMLElement | null;
   }>({ isOpen: false, triggerEl: null });
@@ -189,7 +194,8 @@ function LandingWorkspace() {
             selectedTool ||
               lookMoreState.isOpen ||
               pwaStatus.isUpdateModalOpen ||
-              installModalState.isOpen,
+              installModalState.isOpen ||
+              faqModalState.isOpen,
           )}
         />
       )}
@@ -270,7 +276,11 @@ function LandingWorkspace() {
         </div>
       </main>
 
-      <Footer />
+      <Footer
+        onOpenFaq={(triggerEl) =>
+          setFaqModalState({ isOpen: true, triggerEl })
+        }
+      />
 
       <ComingSoonToast
         key={toastState?.nonce ?? 'idle'}
@@ -324,6 +334,12 @@ function LandingWorkspace() {
         }
       />
 
+      <FaqModal
+        isOpen={faqModalState.isOpen}
+        triggerEl={faqModalState.triggerEl}
+        onClose={() => setFaqModalState((prev) => ({ ...prev, isOpen: false }))}
+      />
+
       <UpdateModal
         isOpen={pwaStatus.isUpdateModalOpen}
         currentVersion={pwaStatus.currentVersion}
@@ -363,7 +379,7 @@ function LandingWorkspace() {
 
 export function App() {
   return (
-    <I18nProvider>
+    <I18nProvider syncUrl>
       <LandingWorkspace />
     </I18nProvider>
   );
