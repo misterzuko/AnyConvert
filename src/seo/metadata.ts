@@ -64,9 +64,9 @@ export const LOCALE_SEO_META: Record<Locale, LocaleSeoMeta> = {
     ogLocale: 'en_US',
     shortLabel: 'EN',
     nativeName: 'English',
-    title: 'AnyConvert — Free Offline File Converter (No Upload)',
+    title: 'AnyConvert — Free Offline File Converter (No Upload, No Ads)',
     description:
-      'Convert 88+ file pairs 100% locally in your browser with zero file uploads. Free offline converter for PDF, DOCX, XLSX, PPTX, HEIC, JPG, PNG, WEBP, MP4, MP3, ZIP, RAR, 7Z, JSON, and EPUB.',
+      'No ads, no uploads. Convert PDF, Word, HEIC, JPG, MP4, ZIP and more for free in your browser. 88+ conversions, and files stay on your device.',
     keywords:
       'free file converter, no upload file converter, offline file converter, client-side file converter, private pdf converter, pdf to word no upload, heic to png offline, jpg to pdf, mp4 to mp3 browser, rar to zip, json to yaml',
     staticHeadline: 'AnyConvert — Free Offline File Converter With Zero Uploads',
